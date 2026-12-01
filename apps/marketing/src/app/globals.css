@@ -1,0 +1,492 @@
+@import "tailwindcss";
+
+/*
+ * insyokuten.jp marketing design system.
+ * Colours are the RMS product tokens (apps/web/src/app/globals.css), so the site and the product read as one brand:
+ * brand red on white and pale-grey surfaces, near-black ink for text and the dark "night" bands (the same ink the
+ * product uses for its sidebar and kitchen display). No other hues are introduced.
+ */
+@theme {
+  --color-brand: #db020e;
+  --color-brand-dark: #a80009;
+  --color-brand-tint: #fce8e9;
+  --color-ink: #181d20;
+  --color-ink-2: #3e454b;
+  --color-muted: #5d646a;
+  --color-subtle: #8a9197;
+  --color-line: #dfe2e5;
+  --color-line-soft: #eef0f1;
+  --color-canvas: #f4f5f6;
+  --color-panel: #fafafb;
+  --color-ok: #15803d;
+  --color-ok-tint: #e8f5ec;
+  /* Small green text on the tint needs the darker shade for 4.5:1 contrast. */
+  --color-ok-strong: #166534;
+  /* Dark bands: the product's own dark UI (kitchen display, sidebar). */
+  --color-night: #14181b;
+  --color-night-2: #1e2327;
+  --color-night-line: #2d3439;
+  --color-night-text: #c3c8cc;
+  /* Brand red brightened for small text on the dark bands (5.8:1 on night; #db020e is 3.4:1). */
+  --color-brand-on-night: #ff5a61;
+
+  /* Latin: Inter. Japanese: the platform's Japanese UI font (no web font; see lib/fonts.ts). */
+  --font-sans:
+    var(--font-inter), "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP",
+    "Noto Sans CJK JP", "BIZ UDPGothic", "Yu Gothic UI", "Yu Gothic", Meiryo, system-ui, sans-serif;
+
+  /* Radius scale: 8 (controls), 12 (cards, matches the RMS), 20 (frames), full (pills). */
+  --radius-control: 10px;
+  --radius-card: 12px;
+  --radius-frame: 20px;
+
+  /* Breakpoints: phone < 640 ≤ tablet < 1024 ≤ desktop. */
+  --breakpoint-sm: 40rem;
+  --breakpoint-md: 48rem;
+  --breakpoint-lg: 64rem;
+  --breakpoint-xl: 80rem;
+
+  --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@layer base {
+  /* ---------- Base ---------- */
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-padding-top: 88px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+  body {
+    background: #fff;
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.9;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    /* Japanese: break lines at phrase boundaries (Chrome/Edge); other engines fall back to normal CJK breaking. */
+    line-break: strict;
+    overflow-wrap: anywhere;
+  }
+  @supports (word-break: auto-phrase) {
+    body {
+      word-break: auto-phrase;
+    }
+  }
+  p,
+  li,
+  dd {
+    text-wrap: pretty;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 3px;
+    border-radius: 4px;
+  }
+  ::selection {
+    background: var(--color-brand-tint);
+    color: var(--color-ink);
+  }
+}
+
+/* Component classes live in the components layer so Tailwind utilities can override them. */
+@layer components {
+  /* ---------- Japanese typography ----------
+   * palt: proportional kana for display sizes (standard practice for Japanese headlines).
+   * auto-phrase: line breaks at phrase boundaries (Chrome/Edge); keep-all is the fallback so words never split mid-phrase.
+   */
+  .t-display,
+  .t-h2,
+  .t-h3,
+  .t-kicker {
+    font-feature-settings: "palt" 1;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+  @supports (word-break: auto-phrase) {
+    .t-display,
+    .t-h2,
+    .t-h3,
+    .t-lead {
+      word-break: auto-phrase;
+    }
+  }
+  .t-display {
+    font-size: clamp(2.125rem, 1.35rem + 3.3vw, 4rem);
+    line-height: 1.28;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+  }
+  .t-h2 {
+    font-size: clamp(1.625rem, 1.2rem + 1.7vw, 2.625rem);
+    line-height: 1.4;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+  }
+  .t-h3 {
+    font-size: clamp(1.1875rem, 1.05rem + 0.5vw, 1.4375rem);
+    line-height: 1.55;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+  }
+  .t-lead {
+    font-size: clamp(1rem, 0.95rem + 0.25vw, 1.125rem);
+    line-height: 2;
+    color: var(--color-ink-2);
+  }
+  .t-kicker {
+    font-size: 0.8125rem;
+    line-height: 1.6;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--color-brand);
+  }
+  .t-num {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+  }
+  .on-night .t-lead {
+    color: var(--color-night-text);
+  }
+  .tag-brand {
+    color: var(--color-brand);
+  }
+  .on-night .t-kicker,
+  .on-night .tag-brand {
+    color: var(--color-brand-on-night);
+  }
+
+  /* ---------- Layout ---------- */
+  .wrap {
+    width: 100%;
+    max-width: 1240px;
+    margin-inline: auto;
+    padding-inline: 20px;
+  }
+  @media (min-width: 640px) {
+    .wrap {
+      padding-inline: 40px;
+    }
+  }
+  @media (min-width: 1280px) {
+    .wrap {
+      padding-inline: 20px;
+    }
+  }
+  .section {
+    padding-block: clamp(88px, 6rem + 4vw, 160px);
+  }
+  .section-tight {
+    padding-block: clamp(64px, 4rem + 3vw, 112px);
+  }
+
+  /* ---------- Buttons ---------- */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 48px;
+    padding: 0 22px;
+    border-radius: var(--radius-control);
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    transition:
+      background-color 160ms ease,
+      color 160ms ease,
+      border-color 160ms ease,
+      transform 160ms var(--ease-out-soft),
+      box-shadow 160ms ease;
+  }
+  .btn:active {
+    transform: translateY(1px) scale(0.99);
+  }
+  .btn-lg {
+    min-height: 56px;
+    padding: 0 28px;
+    font-size: 16px;
+  }
+  .btn-primary {
+    background: var(--color-brand);
+    color: #fff;
+    box-shadow:
+      0 1px 0 rgb(0 0 0 / 0.08),
+      0 8px 20px -10px rgb(219 2 14 / 0.6);
+  }
+  .btn-primary:hover {
+    background: var(--color-brand-dark);
+  }
+  .btn-secondary {
+    background: #fff;
+    color: var(--color-ink);
+    border: 1px solid var(--color-line);
+  }
+  .btn-secondary:hover {
+    border-color: var(--color-ink);
+  }
+  .btn-dark {
+    background: var(--color-ink);
+    color: #fff;
+  }
+  .btn-dark:hover {
+    background: #000;
+  }
+  .on-night .btn-secondary {
+    background: transparent;
+    color: #fff;
+    border-color: var(--color-night-line);
+  }
+  .on-night .btn-secondary:hover {
+    border-color: #fff;
+  }
+  .btn .btn-arrow {
+    transition: transform 200ms var(--ease-out-soft);
+  }
+  .btn:hover .btn-arrow {
+    transform: translateX(3px);
+  }
+
+  /* Text link with an underline that draws on hover. */
+  .link-draw {
+    background-image: linear-gradient(currentColor, currentColor);
+    background-size: 0% 1px;
+    background-position: 0 100%;
+    background-repeat: no-repeat;
+    transition: background-size 220ms var(--ease-out-soft);
+  }
+  .link-draw:hover {
+    background-size: 100% 1px;
+  }
+
+  /* ---------- Device frames ----------
+   * Plain bezels in the product's ink colour. No brand marks, no fake camera notches beyond a pill.
+   */
+  .device {
+    position: relative;
+    background: #0f1214;
+    box-shadow:
+      0 0 0 1px rgb(255 255 255 / 0.06) inset,
+      0 2px 4px rgb(16 20 23 / 0.08),
+      0 24px 48px -20px rgb(16 20 23 / 0.35),
+      0 60px 120px -40px rgb(16 20 23 / 0.25);
+  }
+  .device-phone {
+    border-radius: 13% / 6.2%;
+    padding: 3.2%;
+  }
+  .device-phone .device-screen {
+    border-radius: 10.5% / 4.9%;
+  }
+  .device-tablet {
+    border-radius: 4.2% / 6%;
+    padding: 2.6%;
+  }
+  .device-tablet .device-screen {
+    border-radius: 1.8% / 2.6%;
+  }
+  .device-display {
+    border-radius: 14px;
+    padding: 1.4%;
+  }
+  .device-display .device-screen {
+    border-radius: 6px;
+  }
+  .device-screen {
+    position: relative;
+    overflow: hidden;
+    background: #fff;
+  }
+  .device-screen img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  /* Desktop app window (admin screens on a laptop/PC). */
+  .window {
+    border-radius: 14px;
+    background: #fff;
+    overflow: hidden;
+    box-shadow:
+      0 0 0 1px rgb(16 20 23 / 0.08),
+      0 2px 4px rgb(16 20 23 / 0.05),
+      0 30px 60px -30px rgb(16 20 23 / 0.35);
+  }
+  .window-bar {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    height: 34px;
+    padding: 0 14px;
+    background: var(--color-canvas);
+    border-bottom: 1px solid var(--color-line);
+  }
+  .window-bar i {
+    width: 10px;
+    height: 10px;
+    border-radius: 999px;
+    background: var(--color-line);
+  }
+  .window-url {
+    margin-left: 14px;
+    flex: 1;
+    max-width: 280px;
+    height: 20px;
+    border-radius: 6px;
+    background: #fff;
+    border: 1px solid var(--color-line);
+    font-size: 11px;
+    line-height: 18px;
+    color: var(--color-muted);
+    padding-left: 10px;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  /* Crop tile: a framed close-up of one real screen. */
+  .tile {
+    border-radius: var(--radius-card);
+    overflow: hidden;
+    background: #fff;
+    box-shadow:
+      0 0 0 1px rgb(16 20 23 / 0.08),
+      0 18px 40px -24px rgb(16 20 23 / 0.45);
+  }
+  .tile img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  /* ---------- Motion ---------- */
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(18px);
+    }
+  }
+  @keyframes rise-device {
+    from {
+      opacity: 0;
+      transform: translateY(32px) scale(0.985);
+    }
+  }
+  @keyframes pulse-dot {
+    0% {
+      transform: scale(1);
+      opacity: 0.7;
+    }
+    70%,
+    100% {
+      transform: scale(2.6);
+      opacity: 0;
+    }
+  }
+  @keyframes travel {
+    from {
+      offset-distance: 0%;
+    }
+    to {
+      offset-distance: 100%;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .enter {
+      animation: rise 700ms var(--ease-out-soft) both;
+      animation-delay: calc(var(--i, 0) * 90ms + 60ms);
+    }
+    .enter-device {
+      animation: rise-device 900ms var(--ease-out-soft) both;
+      animation-delay: calc(var(--i, 0) * 120ms + 220ms);
+    }
+    .live-dot::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background: inherit;
+      animation: pulse-dot 2.4s ease-out infinite;
+    }
+    .lift {
+      transition:
+        transform 220ms var(--ease-out-soft),
+        box-shadow 220ms ease;
+    }
+    .lift:hover {
+      transform: translateY(-2px);
+    }
+  }
+
+  /* FAQ disclosure: smooth height where supported (interpolate-size), instant elsewhere. */
+  .faq details {
+    interpolate-size: allow-keywords;
+  }
+  .faq details::details-content {
+    block-size: 0;
+    overflow: hidden;
+    transition:
+      block-size 260ms var(--ease-out-soft),
+      content-visibility 260ms allow-discrete;
+  }
+  .faq details[open]::details-content {
+    block-size: auto;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .faq details::details-content {
+      transition: none;
+    }
+  }
+  .faq summary {
+    list-style: none;
+  }
+  .faq summary::-webkit-details-marker {
+    display: none;
+  }
+  .faq .faq-icon {
+    transition: transform 220ms var(--ease-out-soft);
+  }
+  .faq details[open] .faq-icon {
+    transform: rotate(45deg);
+  }
+
+  /* Hairline grid for comparison tables. */
+  .rule-b {
+    border-bottom: 1px solid var(--color-line);
+  }
+
+  @media print {
+    header,
+    footer,
+    .no-print {
+      display: none !important;
+    }
+  }
+
+  /* SMIL motion ignores CSS media queries: hide the travelling dot entirely for reduced-motion users. */
+  @media (prefers-reduced-motion: reduce) {
+    .travel-dot {
+      display: none;
+    }
+  }
+
+  /* Role switcher panel change. */
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .rp-fade {
+      animation: fade-in 320ms var(--ease-out-soft) both;
+    }
+  }
+}

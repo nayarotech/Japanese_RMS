@@ -21,7 +21,7 @@ import {
   voidItemForOrderItem,
   voidOrderTicket,
 } from "../kitchen/index.js";
-import { type TaxChannel, getOrderableItems } from "../menus/index.js";
+import { type MenuTime, type TaxChannel, getOrderableItems } from "../menus/index.js";
 import { getLocationSettings } from "../restaurants/index.js";
 import { assertAcceptsOrders, lockSession } from "../tables/index.js";
 import { MAX_NOTE_LENGTH, normalizeNote } from "./domain/notes.js";
@@ -104,6 +104,8 @@ async function insertOrder(
     guestSessionId: string | null;
     lines: readonly OrderLineInput[];
     channel: TaxChannel;
+    /** Authoritative service time and channel for menu-schedule checks (decided by the server). */
+    at: MenuTime;
   },
 ) {
   if (args.lines.length === 0 || args.lines.length > MAX_LINES_PER_ORDER) {
@@ -114,6 +116,7 @@ async function insertOrder(
     args.locationId,
     args.lines.map((l) => l.menuItemId),
     args.channel,
+    args.at,
   );
   const orderNo = await nextCounter(tx, args.tenantId, args.locationId, "order");
   const order = await tx
@@ -159,14 +162,15 @@ async function insertOrder(
 
 /**
  * Places an order on a dining session. Locks the session row (serializes with checkout), validates
- * items against the current menu, snapshots prices/tax, creates the kitchen ticket and outbox events
- * in the same transaction.
+ * items against the current menu AND the menus available at `now` (server clock, branch time zone),
+ * snapshots prices/tax, creates the kitchen ticket and outbox events in the same transaction.
  */
 export async function placeOrder(
   tx: Tx,
   actor: StaffContext | GuestContext,
   tableSessionId: string,
   lines: readonly OrderLineInput[],
+  now: Date,
 ): Promise<OrderView> {
   const session = await lockSession(tx, actor.locationId, tableSessionId);
   assertAcceptsOrders(session.status);
@@ -180,6 +184,7 @@ export async function placeOrder(
     guestSessionId: actor.kind === "guest" ? actor.guestSessionId : null,
     lines,
     channel: "dine_in",
+    at: { context: source === "STAFF_POS" ? "STAFF_POS" : "DINE_IN_QR", serviceTime: now },
   });
 
   // Kitchen ticket items preserve insertion order (one per line).
@@ -549,6 +554,7 @@ export async function createOnlineOrder(
   scope: { tenantId: string; locationId: string },
   source: OnlineOrderSource,
   lines: readonly OrderLineInput[],
+  at: MenuTime,
 ): Promise<OnlineOrderRecord> {
   const { orderId, orderNo, createdAt, items } = await insertOrder(tx, {
     tenantId: scope.tenantId,
@@ -559,6 +565,7 @@ export async function createOnlineOrder(
     guestSessionId: null,
     lines,
     channel: "takeout",
+    at,
   });
   return { orderId, orderNo, createdAt, items: items.map((i) => toItemView(i, undefined)) };
 }

@@ -17,6 +17,16 @@ export interface AppDeps {
   storage: ObjectStorage;
   /** Server-side address geocoding for delivery-area checks (disabled = delivery refused). */
   geocoder: Geocoder;
+  /**
+   * Server clock for time-dependent business rules (menu schedules, ordering hours). Defaults to the system clock;
+   * tests inject a fixed clock to exercise lunch/dinner transitions deterministically. Never derived from a client.
+   */
+  clock?: () => Date;
   /** Set once the Socket.IO server exists; used to drop sockets immediately on logout. */
   realtime?: { disconnectStaffSession(sessionId: string): void };
+}
+
+/** The authoritative "now" for business rules (see `AppDeps.clock`). */
+export function serverNow(deps: Pick<AppDeps, "clock">): Date {
+  return deps.clock ? deps.clock() : new Date();
 }

@@ -92,6 +92,94 @@ export interface StaffMenuResponse {
   taxRates: { id: string; code: string; rateBp: number }[];
 }
 
+// ---------------------------------------------------------------- menu scheduling (Lunch / Dinner / All-Day / custom)
+
+/** Display label only: behaviour comes from `MenuAvailabilityMode`. */
+export type MenuTypeLabel = "lunch" | "dinner" | "all_day" | "custom";
+/** "scheduled": own weekly windows. "operating_hours": whenever the ordering channel is operating. */
+export type MenuAvailabilityMode = "operating_hours" | "scheduled";
+export type OrderingContext = "DINE_IN_QR" | "STAFF_POS" | "ONLINE_PICKUP" | "ONLINE_DELIVERY";
+
+/** A weekly window in the branch's time zone: start-inclusive, end-exclusive; end <= start = ends the next day. */
+export interface MenuScheduleWindowDto {
+  dayOfWeek: number; // 0 = Sunday
+  startTime: string; // "HH:MM"
+  endTime: string; // "HH:MM" ("24:00" = midnight)
+  isActive: boolean;
+  isOvernight?: boolean;
+}
+
+export interface MenuDto {
+  id: string;
+  name: LocalizedName;
+  description: { ja: string | null; en: string | null };
+  menuType: MenuTypeLabel;
+  availabilityMode: MenuAvailabilityMode;
+  isActive: boolean;
+  displayOrder: number;
+  version: number;
+  updatedAt: string;
+  schedules: MenuScheduleWindowDto[];
+  /** Assigned menu items in display order (the same item may be on several menus). */
+  itemIds: string[];
+}
+
+export interface MenusResponse {
+  menus: MenuDto[];
+  /** Active items on no menu: they cannot be ordered anywhere. */
+  unassignedItemIds: string[];
+}
+
+export interface MenuInputDto {
+  nameJa: string;
+  nameEn: string | null;
+  descriptionJa: string | null;
+  descriptionEn: string | null;
+  menuType: MenuTypeLabel;
+  availabilityMode: MenuAvailabilityMode;
+  isActive: boolean;
+  displayOrder: number;
+  schedules: Omit<MenuScheduleWindowDto, "isOvernight">[];
+  itemIds: string[];
+}
+
+/** Server-resolved menu availability for one service time (customer menus, POS, admin preview). */
+export interface MenuAvailabilityDto {
+  context: OrderingContext;
+  serviceTime: string;
+  timeZone: string;
+  /** Refresh at this instant: the set of available menus changes then (null = not within a week). */
+  nextChangeAt: string | null;
+  /** The store is closed: menus are shown for browsing only. */
+  browseOnly: boolean;
+  menus: {
+    id: string;
+    name: LocalizedName;
+    description: { ja: string | null; en: string | null };
+    menuType: MenuTypeLabel;
+    isAvailable: boolean;
+    availableUntil: string | null;
+    nextAvailableAt: string | null;
+    /** Item ids of this menu in menu order (empty while the menu is unavailable). */
+    itemIds: string[];
+  }[];
+}
+
+/** `GET /menu/orderable`: what the POS can send to the kitchen right now. */
+export interface StaffOrderableMenuResponse {
+  categories: MenuCategoryDto[];
+  availability: MenuAvailabilityDto;
+}
+
+/** `GET /menus/preview`: an admin preview for a chosen local day and time. Never affects ordering. */
+export interface MenuPreviewResponse {
+  preview: true;
+  at: string;
+  timeZone: string;
+  dineIn: MenuAvailabilityDto;
+  online: MenuAvailabilityDto | null;
+}
+
 export interface FloorTableDto {
   id: string;
   name: string;
@@ -343,6 +431,8 @@ export interface PublicTableResponse {
   orderingEnabled: boolean;
   sessionState: "none" | TableSessionStatus;
   joined: boolean;
+  /** Menus available now at this branch (server clock). `menu` holds only their items. */
+  availability: MenuAvailabilityDto;
   menu: {
     id: string;
     name: LocalizedName;
@@ -399,6 +489,7 @@ export const REALTIME_EVENTS = [
   "waiter.food.served",
   "waiter.food.picked_up",
   "checkout.completed",
+  "menu.availability.changed",
   "online.order.created",
   "online.order.accepted",
   "online.order.rejected",
@@ -463,7 +554,13 @@ export interface StorefrontResponse {
   minOrderYen?: number;
   checkoutNote?: { ja: string | null; en: string | null };
   pricesIncludeTax?: boolean;
-  pickup: { prepMinutes: number; slots: string[]; paymentMethod: OnlinePaymentMethod } | null;
+  pickup: {
+    prepMinutes: number;
+    slots: string[];
+    /** Menu ids available at each slot (same order as `slots`). */
+    slotMenuIds: string[][];
+    paymentMethod: OnlinePaymentMethod;
+  } | null;
   delivery: {
     prepMinutes: number;
     radiusM: number;
@@ -472,6 +569,10 @@ export interface StorefrontResponse {
     paymentMethod: OnlinePaymentMethod;
   } | null;
   menu: PublicTableResponse["menu"];
+  /** Null when online ordering is unavailable. */
+  availability: MenuAvailabilityDto | null;
+  /** What `menu` was resolved for: the pickup slot (validated) or delivery now. */
+  menuFor: { fulfillmentType: FulfillmentType; pickupTime: string | null } | null;
 }
 
 export interface DeliveryAddressInput {

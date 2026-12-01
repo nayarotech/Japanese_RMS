@@ -12,7 +12,12 @@ import type { CustomerContext } from "../../../shared/types/access-context.js";
 import { recordAudit } from "../../audit/index.js";
 import { type PublicBrand, getTenantBrand } from "../../branding/index.js";
 import { type FeatureKey, resolveEntitlements } from "../../entitlements/index.js";
-import { getMenu, getOrderableItems } from "../../menus/index.js";
+import {
+  type MenuTime,
+  availableMenuIdsAt,
+  getAvailableMenu,
+  getOrderableItems,
+} from "../../menus/index.js";
 import {
   type OrderLineInput,
   createOnlineOrder,
@@ -115,6 +120,38 @@ function slotsFor(store: StoreContext, now: Date): Date[] {
   });
 }
 
+/**
+ * The authoritative service time for menu schedules (docs/architecture/19-menu-scheduling.md):
+ *  - pickup: the chosen slot, which must be one of the server's own slots (never an arbitrary client timestamp);
+ *  - delivery: the moment the order is placed. Delivery is ASAP-only and its `scheduled_for` is a fixed prep-time
+ *    estimate without travel time, so it is not reliable enough to unlock menus; the kitchen starts on acceptance.
+ */
+function orderMenuTime(
+  store: StoreContext,
+  type: FulfillmentType,
+  pickupTime: string | null | undefined,
+  now: Date,
+  opts: { defaultToFirstSlot: boolean },
+): { time: MenuTime; pickupSlot: Date | null } {
+  if (type === "delivery") {
+    return {
+      time: { context: "ONLINE_DELIVERY", serviceTime: now, onlineHours: store.hours },
+      pickupSlot: null,
+    };
+  }
+  const slots = slotsFor(store, now);
+  const requested = pickupTime ? Date.parse(pickupTime) : Number.NaN;
+  const slot =
+    slots.find((s) => s.getTime() === requested) ??
+    (!pickupTime && opts.defaultToFirstSlot ? slots[0] : undefined);
+  if (!slot)
+    throw Errors.unprocessable("invalid_pickup_time", "Choose one of the available pickup times");
+  return {
+    time: { context: "ONLINE_PICKUP", serviceTime: slot, onlineHours: store.hours },
+    pickupSlot: slot,
+  };
+}
+
 /** Fails with the precise reason a new order of this type cannot be accepted right now. */
 function assertCanOrder(
   store: StoreContext,
@@ -156,7 +193,19 @@ async function precheck(
 
 // ---------------------------------------------------------------- store view
 
-export async function getStorefront(deps: AppDeps, token: string, now = new Date()) {
+export interface StorefrontQuery {
+  /** Which fulfilment the browsing menu is for (default: pickup when offered, else delivery). */
+  fulfillment?: FulfillmentType | undefined;
+  /** Pickup slot to resolve the menu for; ignored unless it is one of the server's slots (default: first slot). */
+  pickupTime?: string | undefined;
+}
+
+export async function getStorefront(
+  deps: AppDeps,
+  token: string,
+  now = new Date(),
+  query: StorefrontQuery = {},
+) {
   const ref = await resolveStoreLink(deps.db, token);
   if (!ref) throw Errors.notFound("store");
   return withTenantTransaction(deps.db, { tenantId: ref.tenantId }, async (tx) => {
@@ -172,11 +221,52 @@ export async function getStorefront(deps: AppDeps, token: string, now = new Date
       state: a.state,
     };
     if (a.state === "unavailable")
-      return { ...base, menu: [], featuredItemIds: [], pickup: null, delivery: null, hours: [] };
-    const [menu, featured] = await Promise.all([
-      getMenu(tx, ref.locationId, { publicView: true, storage: deps.storage }),
+      return {
+        ...base,
+        menu: [],
+        featuredItemIds: [],
+        pickup: null,
+        delivery: null,
+        hours: [],
+        availability: null,
+        menuFor: null,
+      };
+    // Menu availability is resolved for the intended fulfilment time: the selected (server-generated) pickup slot,
+    // or now for delivery. A closed or paused store shows its menus for browsing only.
+    const type: FulfillmentType =
+      query.fulfillment && a[query.fulfillment]
+        ? query.fulfillment
+        : a.pickup
+          ? "pickup"
+          : "delivery";
+    const slots = a.state === "open" && a.pickup ? slotsFor(store, now) : [];
+    let browseOnly = a.state !== "open";
+    let pickupSlot: Date | null = null;
+    if (!browseOnly && type === "pickup") {
+      const requested = query.pickupTime ? Date.parse(query.pickupTime) : Number.NaN;
+      pickupSlot = slots.find((s) => s.getTime() === requested) ?? slots[0] ?? null;
+      if (!pickupSlot) browseOnly = true;
+    }
+    const time: MenuTime = {
+      context: type === "pickup" ? "ONLINE_PICKUP" : "ONLINE_DELIVERY",
+      serviceTime: pickupSlot ?? now,
+      onlineHours: store.hours,
+    };
+    const [available, featured, slotMenuIds] = await Promise.all([
+      getAvailableMenu(tx, ref.locationId, {
+        time,
+        storage: deps.storage,
+        browseOnly,
+        // A chosen pickup slot does not move with the clock; "now" menus refresh at the next transition.
+        withTransitions: pickupSlot === null,
+      }),
       getFeaturedItemIds(tx, ref.locationId),
+      availableMenuIdsAt(tx, ref.locationId, slots, {
+        context: "ONLINE_PICKUP",
+        onlineHours: store.hours,
+      }),
     ]);
+    const menu = available.categories;
     const publicIds = new Set(menu.flatMap((c) => c.items.map((i) => i.id)));
     return {
       ...base,
@@ -187,7 +277,9 @@ export async function getStorefront(deps: AppDeps, token: string, now = new Date
       pickup: a.pickup
         ? {
             prepMinutes: store.settings.pickupPrepMinutes,
-            slots: a.state === "open" ? slotsFor(store, now).map((d) => d.toISOString()) : [],
+            slots: slots.map((d) => d.toISOString()),
+            /** Menus available at each slot (same order as `slots`): labels for the time picker. */
+            slotMenuIds,
             paymentMethod: "pay_on_pickup" as OnlinePaymentMethod,
           }
         : null,
@@ -216,6 +308,8 @@ export async function getStorefront(deps: AppDeps, token: string, now = new Date
         .filter((c) => c.items.length > 0),
       // Restaurant-chosen (manual) features, limited to items customers can actually see.
       featuredItemIds: featured.filter((id) => publicIds.has(id)),
+      availability: available.availability,
+      menuFor: { fulfillmentType: type, pickupTime: pickupSlot?.toISOString() ?? null },
     };
   });
 }
@@ -261,6 +355,8 @@ export interface QuoteInput {
   fulfillmentType: FulfillmentType;
   items: OrderLineInput[];
   address?: AddressInput | null | undefined;
+  /** Pickup: the chosen slot (menus are checked for that time). Omitted = the first available slot. */
+  pickupTime?: string | null | undefined;
 }
 
 /** Server-side price check for the review screen. Creates nothing. */
@@ -280,11 +376,15 @@ export async function quoteOnlineOrder(
   return withTenantTransaction(deps.db, { tenantId: ref.tenantId }, async (tx) => {
     const store = await loadStore(tx, ref);
     assertCanOrder(store, input.fulfillmentType, deps.geocoder.enabled, now);
+    const { time } = orderMenuTime(store, input.fulfillmentType, input.pickupTime, now, {
+      defaultToFirstSlot: true,
+    });
     const menu = await getOrderableItems(
       tx,
       ref.locationId,
       input.items.map((i) => i.menuItemId),
       "takeout",
+      time,
     );
     const lines = input.items.map((l) => {
       const m = menu.get(l.menuItemId);
@@ -304,7 +404,6 @@ export async function quoteOnlineOrder(
 // ---------------------------------------------------------------- submission
 
 export interface SubmitInput extends QuoteInput {
-  pickupTime?: string | null | undefined;
   contact: { name: string; phone: string; email?: string | null | undefined };
   paymentMethod: OnlinePaymentMethod;
   /** The total the customer reviewed. Compared, never used as the amount. */
@@ -377,22 +476,19 @@ export async function submitOnlineOrder(
           );
         await assertNotFlooding(tx, ref.locationId, phone);
 
-        let scheduledFor: Date;
-        if (input.fulfillmentType === "pickup") {
-          const requested = input.pickupTime ? Date.parse(input.pickupTime) : Number.NaN;
-          const slot = slotsFor(store, now).find((s) => s.getTime() === requested);
-          if (!slot)
-            throw Errors.unprocessable(
-              "invalid_pickup_time",
-              "Choose one of the available pickup times",
-            );
-          scheduledFor = slot;
-        } else {
-          scheduledFor = new Date(now.getTime() + store.settings.deliveryPrepMinutes * 60_000);
-        }
+        // Pickup: exactly one of the server's slots. Menus are revalidated for that slot (or, delivery, for now).
+        const { time, pickupSlot } = orderMenuTime(
+          store,
+          input.fulfillmentType,
+          input.pickupTime,
+          now,
+          { defaultToFirstSlot: false },
+        );
+        const scheduledFor =
+          pickupSlot ?? new Date(now.getTime() + store.settings.deliveryPrepMinutes * 60_000);
 
         const source = input.fulfillmentType === "pickup" ? "ONLINE_PICKUP" : "ONLINE_DELIVERY";
-        const record = await createOnlineOrder(tx, ref, source, input.items);
+        const record = await createOnlineOrder(tx, ref, source, input.items, time);
         const priced = await priceOrder(tx, store, input.fulfillmentType, record.items, address);
         assertMinimum(priced);
         if (priced.totals.totalYen !== input.expectedTotalYen) {

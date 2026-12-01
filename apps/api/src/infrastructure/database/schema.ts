@@ -277,6 +277,46 @@ export interface MenuItemImagesTable {
   deleted_at: NullableTimestamp;
   cleanup_attempts: Generated<number>;
 }
+export type MenuTypeLabel = "lunch" | "dinner" | "all_day" | "custom";
+export type MenuAvailabilityMode = "operating_hours" | "scheduled";
+export interface MenusTable {
+  id: Generated<string>;
+  tenant_id: string;
+  location_id: string;
+  name_ja: string;
+  name_en: string | null;
+  description_ja: string | null;
+  description_en: string | null;
+  menu_type: MenuTypeLabel;
+  availability_mode: MenuAvailabilityMode;
+  is_active: Generated<boolean>;
+  display_order: Generated<number>;
+  version: Generated<number>;
+  created_by: string | null;
+  updated_by: string | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+export interface MenuSchedulesTable {
+  id: Generated<string>;
+  tenant_id: string;
+  location_id: string;
+  menu_id: string;
+  day_of_week: number;
+  start_time: string;
+  end_time: string;
+  is_overnight: ColumnType<boolean, never, never>;
+  is_active: Generated<boolean>;
+  created_at: Generated<Date>;
+}
+export interface MenuItemAssignmentsTable {
+  tenant_id: string;
+  location_id: string;
+  menu_id: string;
+  menu_item_id: string;
+  display_order: Generated<number>;
+  created_at: Generated<Date>;
+}
 export interface StorefrontProfilesTable {
   location_id: string;
   tenant_id: string;
@@ -546,6 +586,9 @@ export interface Database {
   menu_items: MenuItemsTable;
   menu_item_translations: MenuItemTranslationsTable;
   menu_item_images: MenuItemImagesTable;
+  menus: MenusTable;
+  menu_schedules: MenuSchedulesTable;
+  menu_item_assignments: MenuItemAssignmentsTable;
   storefront_profiles: StorefrontProfilesTable;
   storefront_featured_items: StorefrontFeaturedItemsTable;
   storefront_images: StorefrontImagesTable;

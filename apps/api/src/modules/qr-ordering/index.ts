@@ -2,7 +2,7 @@
  * qr-ordering: the public, customer-facing dine-in flow (scan -> menu -> join -> order -> status).
  * Exposes only public data. Never staff, financial-report or other-table data.
  */
-import type { AppDeps } from "../../app/deps.js";
+import { type AppDeps, serverNow } from "../../app/deps.js";
 import { withTenantTransaction } from "../../infrastructure/database/db.js";
 import { withIdempotency } from "../../infrastructure/database/idempotency.js";
 import { Errors } from "../../shared/errors/app-error.js";
@@ -10,7 +10,7 @@ import type { GuestContext } from "../../shared/types/access-context.js";
 import { recordAudit } from "../audit/index.js";
 import { getTenantBrand } from "../branding/index.js";
 import { hasFeature, requireFeature } from "../entitlements/index.js";
-import { getMenu } from "../menus/index.js";
+import { getAvailableMenu } from "../menus/index.js";
 import { type OrderLineInput, getBill, listSessionOrders, placeOrder } from "../orders/index.js";
 import { getLocationSettings } from "../restaurants/index.js";
 import { getStorefrontProfile } from "../storefront/index.js";
@@ -36,7 +36,11 @@ export async function getPublicTable(deps: AppDeps, token: string, guest: GuestC
       hasFeature(tx, ref.locationId, "table_qr_ordering"),
       getStorefrontProfile(tx, ref.locationId, deps.storage),
     ]);
-    const menu = await getMenu(tx, ref.locationId, { publicView: true, storage: deps.storage });
+    // Only menus available NOW (server clock, branch time zone): a guest cannot unlock dinner at lunchtime.
+    const { categories: menu, availability } = await getAvailableMenu(tx, ref.locationId, {
+      time: { context: "DINE_IN_QR", serviceTime: serverNow(deps) },
+      storage: deps.storage,
+    });
     const joined = guest !== null && active !== null && guest.tableSessionId === active.id;
     return {
       brand,
@@ -52,6 +56,7 @@ export async function getPublicTable(deps: AppDeps, token: string, guest: GuestC
       orderingEnabled: entitled && location.qrOrderingEnabled,
       sessionState: active ? active.status : "none",
       joined,
+      availability,
       menu: menu.map((c) => ({
         id: c.id,
         name: c.name,
@@ -176,7 +181,10 @@ export async function placeGuestOrder(
         key: idempotencyKey,
         request: items,
       },
-      async () => ({ status: 201, body: await placeOrder(tx, guest, guest.tableSessionId, items) }),
+      async () => ({
+        status: 201,
+        body: await placeOrder(tx, guest, guest.tableSessionId, items, serverNow(deps)),
+      }),
     );
   });
 }

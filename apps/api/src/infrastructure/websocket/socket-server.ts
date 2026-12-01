@@ -111,7 +111,11 @@ export function createSocketServer(
 }
 
 export function roomsFor(p: Principal): string[] {
-  if (p.kind === "guest") return [rooms.guestTable(p.tenantId, p.tableSessionId)];
+  if (p.kind === "guest")
+    return [
+      rooms.guestTable(p.tenantId, p.tableSessionId),
+      rooms.guestLocation(p.tenantId, p.locationId),
+    ];
   if (p.kind === "customer")
     return p.onlineOrderId ? [rooms.onlineCustomer(p.tenantId, p.onlineOrderId)] : [];
   const list = [rooms.user(p.tenantId, p.userId), rooms.staffSession(p.sessionId)];

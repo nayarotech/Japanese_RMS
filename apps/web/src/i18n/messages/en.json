@@ -32,7 +32,8 @@
     "logout": "Sign out",
     "main": "Main menu",
     "online": "Online",
-    "storefront": "Storefront"
+    "storefront": "Storefront",
+    "menus": "Menus & Times"
   },
   "auth": {
     "title": "Staff sign in",
@@ -96,7 +97,11 @@
     "sessionClosed": "This table has been closed.",
     "billRequestedPaused": "Bill requested. Ordering is paused.",
     "slipSeated": "Slip #{slip} · Seated {time}",
-    "server": "Server: {name}"
+    "server": "Server: {name}",
+    "notAvailableNow": "Some items are not available at this time (menu hours). The menu has been refreshed.",
+    "staleLines": "{count, plural, one {# item} other {# items}} in this order {count, plural, one {is} other {are}} no longer available at this time.",
+    "removeStale": "Remove them",
+    "lineNotAvailableNow": "Not available at this time"
   },
   "source": {
     "STAFF_POS": "POS",
@@ -283,7 +288,9 @@
         "storage": "The photo could not be saved right now. Please try again.",
         "generic": "The photo could not be saved. Please try again."
       }
-    }
+    },
+    "onNoMenu": "Not on any menu: cannot be ordered",
+    "menus": "Menus"
   },
   "guest": {
     "table": "Table {name}",
@@ -562,7 +569,8 @@
     "too_many_pending_orders": "You already have orders waiting for confirmation. Please wait a moment.",
     "rate_limited": "Too many attempts. Please wait a few minutes.",
     "validation_failed": "Please check the highlighted information.",
-    "store_busy": "The store is very busy. Please try again shortly."
+    "store_busy": "The store is very busy. Please try again shortly.",
+    "item_not_available_at_time": "Some dishes are no longer available for the selected ordering time. Remove them or choose something else."
   },
   "customer": {
     "addToOrder": "Add to order",
@@ -584,7 +592,7 @@
     "cartEmptyHint": "Tap a dish to add it.",
     "cartChanged": "{count, plural, one {# dish} other {# dishes}} in your order can no longer be ordered.",
     "removeUnavailable": "Remove them from my order",
-    "lineRemoved": "No longer on the menu",
+    "lineRemoved": "No longer available for this ordering time",
     "lineSoldOut": "Sold out now",
     "each": "{price} each",
     "editRequest": "Edit request",
@@ -652,7 +660,8 @@
       "totalPending": "The total appears here once it is confirmed.",
       "feesAtCheckout": "Fees and tax are confirmed at checkout.",
       "pickupShort": "About {minutes} min",
-      "deliveryShort": "Within {km} km"
+      "deliveryShort": "Within {km} km",
+      "menuForPickupTime": "The menu shows what can be ordered for this pickup time."
     },
     "tracking": {
       "cancelFailed": "The order could not be cancelled. It may already have been accepted.",
@@ -677,7 +686,8 @@
     "menuTitle": "Menu",
     "menuCount": "{count, plural, one {# item} other {# items}}",
     "noResultsTitle": "No matching dishes",
-    "cartButton": "Your order, {count, plural, =0 {empty} one {# item} other {# items}}"
+    "cartButton": "Your order, {count, plural, =0 {empty} one {# item} other {# items}}",
+    "itemsTimeChanged": "Some dishes are no longer available for the selected ordering time. Remove them or choose something else, then send your order again."
   },
   "storefrontAdmin": {
     "title": "Storefront",
@@ -720,5 +730,102 @@
     "replaceImage": "Replace",
     "uploadImage": "Upload",
     "removeImage": "Remove"
+  },
+  "menuTabs": {
+    "all": "All",
+    "label": "Menus available now",
+    "until": "until {time}",
+    "from": "from {time}",
+    "notNow": "Not available at this time"
+  },
+  "menuSchedule": {
+    "title": "Menus & Schedules",
+    "newMenu": "New menu",
+    "editMenu": "Edit menu",
+    "editNamed": "Edit {name}",
+    "menus": "Menus",
+    "empty": "No menus yet. Items can only be ordered when they are on a menu.",
+    "itemCount": "{count, plural, one {# item} other {# items}}",
+    "inactive": "Inactive",
+    "active": "Active",
+    "followsHours": "All day (follows operating hours)",
+    "noTimes": "No service times set",
+    "nextDay": "{time} (next day)",
+    "unassigned": "{count, plural, one {# active item is} other {# active items are}} not on any menu and cannot be ordered:",
+    "liveNow": "Live now ({time})",
+    "liveNone": "No menu is available right now",
+    "liveHint": "Switches automatically at the set times (store time).",
+    "preview": "Preview a day and time",
+    "previewHint": "Shows which menus would be available. This is only a preview: live ordering always uses the current time.",
+    "previewDate": "Date",
+    "previewTime": "Time",
+    "previewRun": "Preview",
+    "previewResult": "Preview for {when} (not live)",
+    "previewDineIn": "Dine-in (POS and table QR)",
+    "previewOnline": "Online (pickup and delivery)",
+    "previewOff": "Not available",
+    "saved": "“{name}” was saved.",
+    "deleted": "“{name}” was deleted.",
+    "details": "Menu details",
+    "nameJa": "Name (Japanese)",
+    "nameEn": "Name (English)",
+    "namePlaceholder": "e.g. ランチメニュー",
+    "descriptionJa": "Description (Japanese, optional)",
+    "descriptionEn": "Description (English, optional)",
+    "type": "Type",
+    "typeHint": "A label for staff and customers. The times below decide availability.",
+    "displayOrder": "Display order",
+    "displayOrderHint": "Smaller numbers are shown first.",
+    "whenAvailable": "When can it be ordered?",
+    "mode": {
+      "scheduled": "At set times",
+      "scheduledHint": "Choose days and times, e.g. weekdays 11:00–15:00.",
+      "operating_hours": "All day",
+      "operating_hoursHint": "Whenever the store takes orders (online: the online ordering hours)."
+    },
+    "types": {
+      "lunch": "Lunch",
+      "dinner": "Dinner",
+      "all_day": "All-Day",
+      "custom": "Custom"
+    },
+    "notServed": "Not served",
+    "start": "Start time",
+    "end": "End time",
+    "overnight": "Ends next day",
+    "windowOn": "On",
+    "removeTime": "Remove this time",
+    "addTime": "Add time",
+    "copyWeekdays": "Copy to Mon–Fri",
+    "copyAll": "Copy to every day",
+    "items": "Items on this menu",
+    "onThisMenu": "On this menu (in display order)",
+    "noItems": "No items yet. Add items from the list.",
+    "itemHidden": "hidden",
+    "moveUp": "Move {name} up",
+    "moveDown": "Move {name} down",
+    "removeItem": "Remove {name} from this menu",
+    "searchItems": "Search menu items",
+    "addAll": "Add all",
+    "added": "Added",
+    "add": "Add",
+    "delete": "Delete menu",
+    "deleteConfirm": "Delete “{name}”? Its times and item list are removed. The items themselves, prices and past orders are kept.",
+    "timesHint": "Times use the store time zone. Start is included, end is not (15:00 = until 14:59).",
+    "problems": {
+      "overlapping_windows": "Two times of this menu overlap. Adjust them so they do not overlap.",
+      "empty_window": "Start and end time cannot be the same.",
+      "invalid_time": "Check the times.",
+      "invalid_weekday": "Check the days.",
+      "too_many_windows": "Too many times for one menu.",
+      "schedule_not_allowed": "An all-day menu has no own times.",
+      "generic": "Check the menu times."
+    },
+    "errors": {
+      "menu_name_taken": "Another menu already has this name.",
+      "invalid_menu_items": "Some items no longer exist. Reload and try again.",
+      "too_many_menus": "This store has the maximum number of menus.",
+      "validation_failed": "Check the entries (name and times are required)."
+    }
   }
 }

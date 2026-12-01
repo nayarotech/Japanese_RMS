@@ -73,6 +73,12 @@ export function routeEvent(row: OutboxRow): Delivery[] {
     case "waiter.food.served":
     case "waiter.food.picked_up":
       return [{ rooms: [floor, kitchen, staff], payload: p }];
+    case "menu.availability.changed":
+      // Staff screens (POS) and every guest at this branch's tables; never online storefront visitors (no socket).
+      return [
+        { rooms: [staff], payload: p },
+        { rooms: [rooms.guestLocation(t, l)], payload: { menuId: p["menuId"] ?? null } },
+      ];
     case "online.order.created": // the customer placed it; staff need to accept it
       return onlineStaff;
     case "online.order.accepted":

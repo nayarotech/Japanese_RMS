@@ -32,7 +32,8 @@
     "logout": "ログアウト",
     "main": "メインメニュー",
     "online": "ネット注文",
-    "storefront": "店舗ページ"
+    "storefront": "店舗ページ",
+    "menus": "メニュー・時間帯"
   },
   "auth": {
     "title": "スタッフログイン",
@@ -96,7 +97,11 @@
     "sessionClosed": "このテーブルは閉じられました。",
     "billRequestedPaused": "会計依頼中のため、注文は一時停止しています。",
     "slipSeated": "伝票 #{slip} · 着席 {time}",
-    "server": "担当：{name}"
+    "server": "担当：{name}",
+    "notAvailableNow": "提供時間外の商品があります。メニューを更新しました。",
+    "staleLines": "この注文の{count}品は現在の時間帯には提供できません。",
+    "removeStale": "削除する",
+    "lineNotAvailableNow": "提供時間外"
   },
   "source": {
     "STAFF_POS": "POS",
@@ -283,7 +288,9 @@
         "storage": "現在写真を保存できません。もう一度お試しください。",
         "generic": "写真を保存できませんでした。もう一度お試しください。"
       }
-    }
+    },
+    "onNoMenu": "どのメニューにも含まれていません（注文不可）",
+    "menus": "掲載するメニュー"
   },
   "guest": {
     "table": "テーブル {name}",
@@ -562,7 +569,8 @@
     "too_many_pending_orders": "確認待ちのご注文があります。しばらくお待ちください。",
     "rate_limited": "操作が多すぎます。数分後にお試しください。",
     "validation_failed": "入力内容をご確認ください。",
-    "store_busy": "ただいま大変混み合っています。しばらくしてからお試しください。"
+    "store_busy": "ただいま大変混み合っています。しばらくしてからお試しください。",
+    "item_not_available_at_time": "選択した時間帯にはご注文いただけない料理があります。削除するか別の料理をお選びください。"
   },
   "customer": {
     "addToOrder": "注文に追加",
@@ -584,7 +592,7 @@
     "cartEmptyHint": "料理をタップして追加してください。",
     "cartChanged": "ご注文のうち{count}品は現在ご注文いただけません。",
     "removeUnavailable": "注文から削除する",
-    "lineRemoved": "メニューから外れました",
+    "lineRemoved": "この時間帯はご注文いただけません",
     "lineSoldOut": "ただいま売り切れ",
     "each": "1つ {price}",
     "editRequest": "ご要望を編集",
@@ -652,7 +660,8 @@
       "totalPending": "金額が確定するとここに表示されます。",
       "feesAtCheckout": "手数料と税額はご注文手続きで確定します。",
       "pickupShort": "約{minutes}分",
-      "deliveryShort": "{km}km以内"
+      "deliveryShort": "{km}km以内",
+      "menuForPickupTime": "メニューは選択した受け取り時間にご注文いただける内容です。"
     },
     "tracking": {
       "cancelFailed": "キャンセルできませんでした。すでに承認されている可能性があります。",
@@ -677,7 +686,8 @@
     "menuTitle": "メニュー",
     "menuCount": "{count}品",
     "noResultsTitle": "一致する料理がありません",
-    "cartButton": "ご注文内容（{count}点）"
+    "cartButton": "ご注文内容（{count}点）",
+    "itemsTimeChanged": "選択したご注文時間帯にはご注文いただけない料理があります。削除するか別の料理をお選びのうえ、もう一度送信してください。"
   },
   "storefrontAdmin": {
     "title": "店舗ページ",
@@ -720,5 +730,102 @@
     "replaceImage": "変更",
     "uploadImage": "アップロード",
     "removeImage": "削除"
+  },
+  "menuTabs": {
+    "all": "すべて",
+    "label": "現在のメニュー",
+    "until": "{time}まで",
+    "from": "{time}から",
+    "notNow": "この時間帯は提供していません"
+  },
+  "menuSchedule": {
+    "title": "メニュー・提供時間",
+    "newMenu": "新しいメニュー",
+    "editMenu": "メニューを編集",
+    "editNamed": "{name}を編集",
+    "menus": "メニュー一覧",
+    "empty": "メニューがありません。商品はメニューに含まれている場合のみ注文できます。",
+    "itemCount": "{count}品",
+    "inactive": "無効",
+    "active": "有効",
+    "followsHours": "終日（営業時間に従う）",
+    "noTimes": "提供時間が未設定です",
+    "nextDay": "翌{time}",
+    "unassigned": "{count}品の商品がどのメニューにも含まれておらず、注文できません：",
+    "liveNow": "現在の提供状況（{time}）",
+    "liveNone": "現在提供中のメニューはありません",
+    "liveHint": "設定した時刻に自動で切り替わります（店舗の時刻）。",
+    "preview": "日時を指定してプレビュー",
+    "previewHint": "指定した日時に提供されるメニューを確認できます。プレビューのみで、実際の注文は常に現在時刻で判定されます。",
+    "previewDate": "日付",
+    "previewTime": "時刻",
+    "previewRun": "プレビュー",
+    "previewResult": "{when}のプレビュー（実際の提供状況ではありません）",
+    "previewDineIn": "店内（POS・テーブルQR）",
+    "previewOnline": "オンライン（受け取り・配達）",
+    "previewOff": "提供なし",
+    "saved": "「{name}」を保存しました。",
+    "deleted": "「{name}」を削除しました。",
+    "details": "メニュー情報",
+    "nameJa": "メニュー名（日本語）",
+    "nameEn": "メニュー名（英語）",
+    "namePlaceholder": "例：ランチメニュー",
+    "descriptionJa": "説明（日本語・任意）",
+    "descriptionEn": "説明（英語・任意）",
+    "type": "種類",
+    "typeHint": "表示用のラベルです。提供可否は下の時間設定で決まります。",
+    "displayOrder": "表示順",
+    "displayOrderHint": "数字が小さいほど先に表示されます。",
+    "whenAvailable": "注文できる時間",
+    "mode": {
+      "scheduled": "時間を指定",
+      "scheduledHint": "曜日と時間を指定します（例：平日 11:00〜15:00）。",
+      "operating_hours": "終日",
+      "operating_hoursHint": "店舗が注文を受け付けている間ずっと（オンラインはオンライン受付時間）。"
+    },
+    "types": {
+      "lunch": "ランチ",
+      "dinner": "ディナー",
+      "all_day": "終日",
+      "custom": "その他"
+    },
+    "notServed": "提供なし",
+    "start": "開始時刻",
+    "end": "終了時刻",
+    "overnight": "翌日まで",
+    "windowOn": "有効",
+    "removeTime": "この時間帯を削除",
+    "addTime": "時間帯を追加",
+    "copyWeekdays": "月〜金にコピー",
+    "copyAll": "毎日にコピー",
+    "items": "このメニューの商品",
+    "onThisMenu": "掲載中（表示順）",
+    "noItems": "商品がありません。右の一覧から追加してください。",
+    "itemHidden": "非表示",
+    "moveUp": "{name}を上へ",
+    "moveDown": "{name}を下へ",
+    "removeItem": "{name}をこのメニューから外す",
+    "searchItems": "商品を検索",
+    "addAll": "すべて追加",
+    "added": "追加済み",
+    "add": "追加",
+    "delete": "メニューを削除",
+    "deleteConfirm": "「{name}」を削除しますか？時間設定と掲載商品の一覧が削除されます。商品・価格・過去の注文は残ります。",
+    "timesHint": "時刻は店舗のタイムゾーンです。開始時刻を含み、終了時刻は含みません（15:00まで＝14:59まで注文可）。",
+    "problems": {
+      "overlapping_windows": "このメニューの時間帯が重なっています。重ならないように調整してください。",
+      "empty_window": "開始時刻と終了時刻を同じにはできません。",
+      "invalid_time": "時刻を確認してください。",
+      "invalid_weekday": "曜日を確認してください。",
+      "too_many_windows": "1つのメニューに設定できる時間帯の数を超えています。",
+      "schedule_not_allowed": "終日メニューには時間帯を設定できません。",
+      "generic": "提供時間を確認してください。"
+    },
+    "errors": {
+      "menu_name_taken": "同じ名前のメニューが既にあります。",
+      "invalid_menu_items": "存在しない商品が含まれています。再読み込みしてやり直してください。",
+      "too_many_menus": "メニューの上限数に達しています。",
+      "validation_failed": "入力内容を確認してください（名前と時刻は必須です）。"
+    }
   }
 }

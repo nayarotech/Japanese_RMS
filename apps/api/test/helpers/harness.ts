@@ -68,7 +68,12 @@ export function migratorDbFor(config: ReturnType<typeof loadConfig>): Kysely<Dat
 }
 
 export function createHarness(
-  opts: { limits?: Partial<RateLimitConfig>; geocoder?: Geocoder } = {},
+  opts: {
+    limits?: Partial<RateLimitConfig>;
+    geocoder?: Geocoder;
+    /** Server clock for time-based rules (menu schedules, ordering hours). Default: the real clock. */
+    clock?: () => Date;
+  } = {},
 ): Promise<Harness> {
   const config = loadConfig({ ...process.env, STORAGE_DRIVER: "memory" });
   const storage = createMemoryStorage(config);
@@ -100,6 +105,7 @@ export function createHarness(
     limits,
     storage,
     geocoder: opts.geocoder ?? createStaticDemoGeocoder(),
+    ...(opts.clock ? { clock: opts.clock } : {}),
   };
   const migratorDb = migratorDbFor(config);
   return Promise.resolve({

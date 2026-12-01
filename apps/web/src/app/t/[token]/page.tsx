@@ -20,6 +20,13 @@ import { ItemSheet } from "../../../features/customer/ItemSheet";
 import { MenuBrowser } from "../../../features/customer/MenuBrowser";
 import { Sheet } from "../../../features/customer/Sheet";
 import { useCart } from "../../../features/customer/cart";
+import { MenuTabs } from "../../../features/menus/MenuTabs";
+import {
+  ALL_MENUS,
+  filterByMenu,
+  useAvailabilityRefresh,
+  validMenuTab,
+} from "../../../features/menus/availability";
 import type { CustomerMenuItem } from "../../../features/customer/types";
 import {
   CartButton,
@@ -50,6 +57,7 @@ export default function TableOrderingPage() {
   const [cartOpen, setCartOpen] = useState(false);
   const [message, setMessage] = useState<Message | null>(null);
   const [busy, setBusy] = useState(false);
+  const [menuTab, setMenuTab] = useState(ALL_MENUS);
   const orderKey = useRef(newIdempotencyKey());
   // Remembers that this phone was part of the dining session, so a closed session reads "settled", not "not seated".
   const [wasJoined, setWasJoined] = useState(false);
@@ -79,6 +87,8 @@ export default function TableOrderingPage() {
     loadTable();
     loadSession();
   }, [loadTable, loadSession]);
+  // Lunch -> dinner etc.: refetch exactly when the server said the available menus change.
+  useAvailabilityRefresh(table?.availability, loadTable);
   // Socket hints (this table's guest room only) trigger a refetch; reconnects reconcile; polling is the fallback.
   useRealtime(
     [
@@ -88,6 +98,7 @@ export default function TableOrderingPage() {
       "table.session.updated",
       "table.session.closed",
       "checkout.completed",
+      "menu.availability.changed",
     ],
     () => {
       loadSession();
@@ -178,11 +189,13 @@ export default function TableOrderingPage() {
             ? t("guest.billRequested")
             : code === "session_closed" || code === "unauthenticated"
               ? t("guest.sessionClosed")
-              : code === "item_unavailable" || code === "item_not_found"
-                ? tc("itemsChangedRetry")
-                : err instanceof ApiError && err.status === 0
-                  ? tc("retrySafe")
-                  : t(errorKey(err)),
+              : code === "item_not_available_at_time"
+                ? tc("itemsTimeChanged")
+                : code === "item_unavailable" || code === "item_not_found"
+                  ? tc("itemsChangedRetry")
+                  : err instanceof ApiError && err.status === 0
+                    ? tc("retrySafe")
+                    : t(errorKey(err)),
       });
       loadTable();
       loadSession();
@@ -308,13 +321,25 @@ export default function TableOrderingPage() {
           )}
 
           {view === "menu" || !session ? (
-            <MenuBrowser
-              menu={table.menu}
-              canOrder={canOrder}
-              quantityOf={cart.quantityOf}
-              onOpen={setOpenItem}
-              onQuickAdd={(i) => cart.add(i, 1, "")}
-            />
+            <>
+              <MenuTabs
+                availability={table.availability}
+                selected={validMenuTab(table.availability, menuTab)}
+                onSelect={setMenuTab}
+                className="px-4 pt-4 sm:px-6"
+              />
+              <MenuBrowser
+                menu={filterByMenu(
+                  table.menu,
+                  table.availability,
+                  validMenuTab(table.availability, menuTab),
+                )}
+                canOrder={canOrder}
+                quantityOf={cart.quantityOf}
+                onOpen={setOpenItem}
+                onQuickAdd={(i) => cart.add(i, 1, "")}
+              />
+            </>
           ) : (
             <TableView
               session={session}

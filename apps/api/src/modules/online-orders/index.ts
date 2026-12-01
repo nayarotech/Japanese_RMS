@@ -10,3 +10,5 @@ export { onlineOrderPublicRoutes } from "./http/public-routes.js";
 export { onlineOrderStaffRoutes } from "./http/staff-routes.js";
 export { syncOnlineOrderFromKitchen } from "./application/manage.js";
 export { authenticateTrackingToken, revokeTrackingTokens } from "./application/tracking.js";
+/** Online ordering hours of a branch (the "operating hours" of online channels; used by the menu preview). */
+export { getHours as getOnlineHours } from "./application/settings.js";

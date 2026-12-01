@@ -87,6 +87,15 @@ export type DomainEvent =
       type: "checkout.completed";
       payload: { tableSessionId: string; tableId: string; paymentId: string; receiptId: string };
     }
+  | {
+      /**
+       * A menu, its schedule or its item assignments changed (Restaurant Admin). Id-only hint: POS screens and table
+       * menus refetch their (server-resolved) menu. Time-based transitions need no event: clients refresh at the
+       * server-provided `nextChangeAt`.
+       */
+      type: "menu.availability.changed";
+      payload: { menuId: string | null; change: "created" | "updated" | "deleted" };
+    }
   | { type: OnlineOrderEventType; payload: OnlineOrderEventPayload };
 
 /** Online (pickup/delivery) order events. Payloads carry ids and status only: never customer personal data. */

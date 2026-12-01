@@ -10,6 +10,7 @@ import { type Kysely, sql } from "kysely";
 import { hashPassword } from "../../modules/identity/application/passwords.js";
 import { STATIC_DEMO_STORE } from "../../modules/integrations/index.js";
 import { newQrToken } from "../security/tokens.js";
+import { DEFAULT_MENU_BACKFILL_SQL } from "./migrations/2026113001_menu_scheduling.js";
 import type { Database, StaffRole } from "./schema.js";
 
 export const DINE_IN_FEATURES = [
@@ -60,6 +61,11 @@ export interface FixtureOptions {
   tables?: { name: string; capacity: number; area: string }[];
   /** Configure online ordering (settings, always-open hours, delivery tiers, storefront link). */
   online?: boolean;
+  /**
+   * Create the default All-Day menu holding every item, exactly like the menu-scheduling migration does for existing
+   * branches (default true). `false` simulates data from before that migration.
+   */
+  defaultMenu?: boolean;
 }
 
 const DEFAULT_TABLES = [
@@ -292,6 +298,8 @@ export async function createTenantFixture(
         menu.push({ id: item.id, nameEn: en, priceYen: price });
       }
     }
+
+    if (opts.defaultMenu !== false) await sql.raw(DEFAULT_MENU_BACKFILL_SQL).execute(tx);
 
     let storeToken: string | null = null;
     if (opts.online) {

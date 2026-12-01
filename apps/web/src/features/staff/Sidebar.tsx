@@ -26,6 +26,7 @@ const ITEMS: readonly {
     feature: "online_ordering",
   },
   { href: "/admin/menu", icon: "menu", label: "menu", permission: "menu.manage" },
+  { href: "/admin/menus", icon: "schedule", label: "menus", permission: "menu.manage" },
   {
     href: "/admin/storefront",
     icon: "settings",
@@ -54,7 +55,8 @@ export function Sidebar() {
         {ITEMS.filter((i) => can(i.permission) && (!i.feature || hasFeature(i.feature))).map(
           (i) => {
             const active =
-              pathname.startsWith(i.href) ||
+              pathname === i.href ||
+              pathname.startsWith(`${i.href}/`) ||
               (i.href === "/tables" &&
                 (pathname.startsWith("/pos") || pathname.startsWith("/checkout")));
             return (

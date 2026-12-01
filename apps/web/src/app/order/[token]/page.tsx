@@ -29,6 +29,14 @@ import { ItemSheet, pickDescription } from "../../../features/customer/ItemSheet
 import { MenuBrowser } from "../../../features/customer/MenuBrowser";
 import { Sheet } from "../../../features/customer/Sheet";
 import { useCart } from "../../../features/customer/cart";
+import { MenuTabs } from "../../../features/menus/MenuTabs";
+import {
+  ALL_MENUS,
+  filterByMenu,
+  menuName,
+  useAvailabilityRefresh,
+  validMenuTab,
+} from "../../../features/menus/availability";
 import type { CustomerMenuItem } from "../../../features/customer/types";
 import {
   CartButton,
@@ -67,6 +75,7 @@ const SHOP_ERRORS = new Set([
   "ordering_unavailable",
   "item_unavailable",
   "item_not_found",
+  "item_not_available_at_time",
   "too_many_pending_orders",
   "rate_limited",
   "validation_failed",
@@ -106,6 +115,31 @@ function weekdayIn(tz: string, d = new Date()): number {
   );
 }
 
+/** Errors after which the store (menus for the chosen time, slots, prices) is reloaded. */
+const RELOAD_ON = new Set([
+  "total_changed",
+  "invalid_pickup_time",
+  "item_unavailable",
+  "item_not_found",
+  "item_not_available_at_time",
+]);
+
+/**
+ * Names of the menus available at a pickup slot, leaving out menus available at EVERY slot (they say nothing), e.g.
+ * "Lunch" for 12:30 and "Dinner" for 18:30. A hint only: the server re-checks the order for the chosen slot.
+ */
+function slotMenuHint(store: StorefrontResponse, index: number, locale: string): string {
+  const all = store.pickup?.slotMenuIds ?? [];
+  const ids = all[index] ?? [];
+  const everywhere = new Set(ids.filter((id) => all.every((list) => list.includes(id))));
+  return ids
+    .filter((id) => !everywhere.has(id))
+    .map((id) => store.availability?.menus.find((m) => m.id === id))
+    .filter((m) => m !== undefined)
+    .map((m) => menuName(m.name, locale))
+    .join("・");
+}
+
 function dayLabel(t: T, iso: string, tz: string, locale: string): string {
   const key = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(d);
   const day = key(new Date(iso));
@@ -138,28 +172,53 @@ export default function StorefrontPage() {
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState<"quote" | "order" | null>(null);
   const [recent, setRecent] = useState<{ token: string; orderNo: number } | null>(null);
+  const [menuTab, setMenuTab] = useState(ALL_MENUS);
+  // What the next store request asks the menu to be resolved for (fulfilment + pickup slot). The server validates
+  // the slot against its own slots and answers with what it actually used (`menuFor`).
+  const wanted = useRef<{ type: FulfillmentType | null; slot: string | null }>({
+    type: null,
+    slot: null,
+  });
 
-  const loadStore = useCallback(
-    () =>
-      publicRequest<StorefrontResponse>("GET", `/public/stores/${token}`)
-        .then((s) => {
-          setStore(s);
-          setType((ty) =>
-            ty && s[ty] ? ty : s.pickup ? "pickup" : s.delivery ? "delivery" : null,
-          );
-          setSlot((cur) =>
-            cur && s.pickup?.slots.includes(cur) ? cur : (s.pickup?.slots[0] ?? null),
-          );
-          return s;
-        })
-        .catch((err: unknown) => {
-          if (err instanceof ApiError && (err.status === 404 || err.status === 400))
-            setNotFound(true);
-          else setMessage(errorText(t, err));
-          return null;
-        }),
-    [token, t],
-  );
+  const loadStore = useCallback(() => {
+    const q = new URLSearchParams();
+    if (wanted.current.type) q.set("fulfillment", wanted.current.type);
+    if (wanted.current.type === "pickup" && wanted.current.slot)
+      q.set("pickupTime", wanted.current.slot);
+    const qs = q.size > 0 ? `?${q.toString()}` : "";
+    return publicRequest<StorefrontResponse>("GET", `/public/stores/${token}${qs}`)
+      .then((s) => {
+        setStore(s);
+        const ty =
+          s.menuFor?.fulfillmentType ?? (s.pickup ? "pickup" : s.delivery ? "delivery" : null);
+        const sl = ty === "pickup" ? (s.menuFor?.pickupTime ?? s.pickup?.slots[0] ?? null) : null;
+        setType(ty);
+        if (ty === "pickup") setSlot(sl);
+        wanted.current = { type: ty, slot: ty === "pickup" ? sl : wanted.current.slot };
+        return s;
+      })
+      .catch((err: unknown) => {
+        if (err instanceof ApiError && (err.status === 404 || err.status === 400))
+          setNotFound(true);
+        else setMessage(errorText(t, err));
+        return null;
+      });
+  }, [token, t]);
+  // Menus switch (lunch -> dinner) exactly when the server said; a chosen pickup slot never needs this.
+  useAvailabilityRefresh(store?.availability, () => void loadStore());
+
+  /** Pickup/delivery choice: the menu is re-resolved for it (delivery = now, pickup = the chosen slot). */
+  const chooseType = (ft: FulfillmentType) => {
+    setType(ft);
+    wanted.current = { ...wanted.current, type: ft };
+    void loadStore();
+  };
+  /** A different pickup time can mean a different menu (e.g. 18:30 = dinner). */
+  const chooseSlot = (sl: string) => {
+    setSlot(sl);
+    wanted.current = { type: "pickup", slot: sl };
+    void loadStore();
+  };
   useEffect(() => {
     void loadStore();
     setRecent(loadRecentOrder(token));
@@ -172,7 +231,7 @@ export default function StorefrontPage() {
   );
   const cart = useCart(`rp_online_cart:${token}`, menuMap, "local");
   const canOrder = store?.state === "open" && type !== null;
-  const signature = `${type ?? ""}|${JSON.stringify(cart.orderLines)}`;
+  const signature = `${type ?? ""}|${type === "pickup" ? (slot ?? "") : ""}|${JSON.stringify(cart.orderLines)}`;
   // Any change to what is being priced invalidates the server quote.
   useEffect(() => setQuote(null), [signature]);
 
@@ -187,17 +246,15 @@ export default function StorefrontPage() {
             fulfillmentType: type,
             items: cart.orderLines,
             address: type === "delivery" ? address : null,
+            // Pickup items are checked against the menus available at the chosen time.
+            ...(type === "pickup" && slot ? { pickupTime: slot } : {}),
           },
         }),
       );
     } catch (err) {
       setQuote(null);
       setMessage(errorText(t, err));
-      if (
-        err instanceof ApiError &&
-        (err.code === "item_unavailable" || err.code === "item_not_found")
-      )
-        void loadStore();
+      if (err instanceof ApiError && RELOAD_ON.has(err.code)) void loadStore();
     } finally {
       setBusy(null);
     }
@@ -252,12 +309,7 @@ export default function StorefrontPage() {
       router.push(`/order/status#${placed.trackingToken}`);
     } catch (err) {
       setMessage(errorText(t, err));
-      if (
-        err instanceof ApiError &&
-        ["total_changed", "invalid_pickup_time", "item_unavailable", "item_not_found"].includes(
-          err.code,
-        )
-      ) {
+      if (err instanceof ApiError && RELOAD_ON.has(err.code)) {
         setQuote(null);
         quotedFor.current = null;
         void loadStore();
@@ -343,11 +395,11 @@ export default function StorefrontPage() {
           cart={cart}
           type={type}
           setType={(ft) => {
-            setType(ft);
+            chooseType(ft);
             setMessage(null);
           }}
           slot={slot}
-          setSlot={setSlot}
+          setSlot={chooseSlot}
           address={address}
           setAddress={(a) => {
             setAddress(a);
@@ -392,10 +444,26 @@ export default function StorefrontPage() {
             </div>
           )}
           {store.state !== "unavailable" && (
-            <FulfillmentSelector store={store} type={type} setType={setType} />
+            <FulfillmentSelector
+              store={store}
+              type={type}
+              setType={chooseType}
+              slot={slot}
+              setSlot={chooseSlot}
+            />
           )}
+          <MenuTabs
+            availability={store.availability}
+            selected={validMenuTab(store.availability, menuTab)}
+            onSelect={setMenuTab}
+            className="px-4 pt-4 sm:px-6"
+          />
           <MenuBrowser
-            menu={store.menu}
+            menu={filterByMenu(
+              store.menu,
+              store.availability,
+              validMenuTab(store.availability, menuTab),
+            )}
             canOrder={canOrder}
             quantityOf={cart.quantityOf}
             onOpen={setOpenItem}
@@ -598,14 +666,17 @@ function FulfillmentSelector({
   store,
   type,
   setType,
+  slot,
+  setSlot,
 }: {
   store: StorefrontResponse;
   type: FulfillmentType | null;
   setType: (t: FulfillmentType) => void;
+  slot: string | null;
+  setSlot: (s: string) => void;
 }) {
   const t = useTranslations();
   const locale = useLocale();
-  const tz = store.location.timeZone;
   const nextSlot = store.pickup?.slots[0];
   const fees = store.delivery?.tiers ?? [];
   const sub = (ft: FulfillmentType) =>
@@ -648,16 +719,24 @@ function FulfillmentSelector({
       </div>
       <div className="rp-fade mt-2.5 px-1 text-[13px] leading-relaxed text-ink-2" key={type ?? ""}>
         {type === "pickup" && store.pickup && (
-          <p className="flex flex-wrap gap-x-3 gap-y-0.5">
-            <span className="font-semibold text-ink">
-              {nextSlot
-                ? t("customer.online.nextPickup", {
-                    time: `${dayLabel(t, nextSlot, tz, locale)} ${formatTime(nextSlot, locale, tz)}`,
-                  })
-                : t("shop.noSlots")}
-            </span>
-            <span className="text-muted">{t("paymentMethod.pay_on_pickup")}</span>
-          </p>
+          <>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+              {nextSlot ? (
+                <label className="flex items-center gap-2 font-semibold text-ink">
+                  {t("shop.pickupTime")}
+                  <SlotSelect store={store} slot={slot} setSlot={setSlot} compact />
+                </label>
+              ) : (
+                <span className="font-semibold text-ink">{t("shop.noSlots")}</span>
+              )}
+              <span className="text-muted">{t("paymentMethod.pay_on_pickup")}</span>
+            </div>
+            {nextSlot && (
+              <p className="mt-1 text-[12px] text-muted">
+                {t("customer.online.menuForPickupTime")}
+              </p>
+            )}
+          </>
         )}
         {type === "delivery" && store.delivery && (
           <>
@@ -826,7 +905,6 @@ function Checkout({
   const t = useTranslations();
   const tc = useTranslations("customer");
   const locale = useLocale();
-  const tz = store.location.timeZone;
   const note =
     locale === "en" ? (store.checkoutNote?.en ?? store.checkoutNote?.ja) : store.checkoutNote?.ja;
   const p = store.profile;
@@ -920,19 +998,8 @@ function Checkout({
                 {store.pickup.slots.length === 0 ? (
                   <p className="mt-1 text-[14px] font-normal text-muted">{t("shop.noSlots")}</p>
                 ) : (
-                  <span className="relative mt-1.5 block">
-                    <select
-                      value={slot ?? ""}
-                      onChange={(e) => setSlot(e.target.value)}
-                      className="h-12 w-full appearance-none rounded-[12px] border border-line bg-white pr-10 pl-3.5 text-[16px] font-semibold text-ink focus:border-ink"
-                    >
-                      {store.pickup.slots.map((s) => (
-                        <option key={s} value={s}>
-                          {dayLabel(t, s, tz, locale)} {formatTime(s, locale, tz)}
-                        </option>
-                      ))}
-                    </select>
-                    <Icon.Chevron className="pointer-events-none absolute top-1/2 right-3.5 size-5 -translate-y-1/2 text-muted" />
+                  <span className="mt-1.5 block">
+                    <SlotSelect store={store} slot={slot} setSlot={setSlot} />
                   </span>
                 )}
               </label>
@@ -1186,6 +1253,50 @@ function Checkout({
         </SectionCard>
       </aside>
     </div>
+  );
+}
+
+/** Pickup time picker, each time labelled with the menus available then (e.g. "18:30 · Dinner"). */
+function SlotSelect({
+  store,
+  slot,
+  setSlot,
+  compact = false,
+}: {
+  store: StorefrontResponse;
+  slot: string | null;
+  setSlot: (s: string) => void;
+  compact?: boolean;
+}) {
+  const t = useTranslations();
+  const locale = useLocale();
+  const tz = store.location.timeZone;
+  const slots = store.pickup?.slots ?? [];
+  return (
+    <span className="relative inline-block w-full">
+      <select
+        value={slot ?? ""}
+        onChange={(e) => setSlot(e.target.value)}
+        className={
+          compact
+            ? "h-10 w-full appearance-none rounded-[10px] border border-line bg-white pr-9 pl-3 text-[14px] font-semibold text-ink focus:border-ink"
+            : "h-12 w-full appearance-none rounded-[12px] border border-line bg-white pr-10 pl-3.5 text-[16px] font-semibold text-ink focus:border-ink"
+        }
+      >
+        {slots.map((s, i) => {
+          const hint = slotMenuHint(store, i, locale);
+          return (
+            <option key={s} value={s}>
+              {dayLabel(t, s, tz, locale)} {formatTime(s, locale, tz)}
+              {hint ? ` · ${hint}` : ""}
+            </option>
+          );
+        })}
+      </select>
+      <Icon.Chevron
+        className={`pointer-events-none absolute top-1/2 -translate-y-1/2 text-muted ${compact ? "right-2.5 size-4" : "right-3.5 size-5"}`}
+      />
+    </span>
   );
 }
 

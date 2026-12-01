@@ -4,6 +4,17 @@ import { routeEvent } from "./relay.js";
 const base = { id: "1", tenant_id: "T", location_id: "L" };
 
 describe("routeEvent", () => {
+  it("sends menu changes to staff and to this branch's table guests (id only), never online/kitchen rooms", () => {
+    const d = routeEvent({
+      ...base,
+      event_type: "menu.availability.changed",
+      payload: { menuId: "M", change: "updated" },
+    });
+    expect(d).toEqual([
+      { rooms: ["t:T:l:L:staff"], payload: { menuId: "M", change: "updated" } },
+      { rooms: ["t:T:l:L:guests"], payload: { menuId: "M" } },
+    ]);
+  });
   it("sends kitchen tickets only to the kitchen room of that tenant/location", () => {
     const d = routeEvent({
       ...base,

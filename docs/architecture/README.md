@@ -24,6 +24,7 @@ section explicitly says "created", nothing described here is implemented, tested
 | -   | [16-menu-item-images.md](16-menu-item-images.md)                             | Implemented: menu item photos (upload, storage, delivery, cleanup)                   |
 | -   | [17-customer-experience.md](17-customer-experience.md)                       | Implemented: table QR, online storefront, checkout, tracking UI; storefront settings |
 | -   | [18-floor-operations.md](18-floor-operations.md)                             | Implemented: waiter Floor dashboard (ready/pickup/serve, real time)                  |
+| -   | [19-menu-scheduling.md](19-menu-scheduling.md)                               | Implemented: Lunch/Dinner/All-Day menus, schedules, server-enforced availability     |
 
 Decisions with lasting consequences are recorded as ADRs in [../decisions/](../decisions/README.md).
 

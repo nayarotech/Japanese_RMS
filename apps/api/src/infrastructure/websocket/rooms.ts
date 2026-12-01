@@ -18,6 +18,8 @@ export const rooms = {
   /** Customer tracking ONE online order (tracking-token socket). Receives id-only "refresh" hints. */
   onlineCustomer: (tenantId: string, onlineOrderId: string) =>
     `t:${tenantId}:oo:${onlineOrderId}:customer`,
+  /** Every guest joined to a dining session at one branch: menu-change hints only (id-only payloads). */
+  guestLocation: (tenantId: string, locationId: string) => `t:${tenantId}:l:${locationId}:guests`,
   /** Guests joined to one dining session. Receives id-only "refresh" hints. */
   guestTable: (tenantId: string, tableSessionId: string) =>
     `t:${tenantId}:ts:${tableSessionId}:guest`,

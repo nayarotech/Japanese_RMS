@@ -30,6 +30,11 @@ progress). The same optimized photo appears in menu management, the POS, the tab
 Local development stores photos under `apps/api/.data/storage`; staging/production require S3-compatible storage
 (`STORAGE_*` in `.env.example`).
 
+**Menus & schedules (Basic and above):** owners and managers create Lunch, Dinner, All-Day or custom menus
+(**Menus & Times**, `/admin/menus`), set weekly times (several per day, overnight), and choose which existing items
+each menu offers. The POS, table QR menu and online ordering switch automatically and the server rejects items
+outside their menu's time. See [docs/architecture/19-menu-scheduling.md](docs/architecture/19-menu-scheduling.md).
+
 Japanese and English UI. All prices, tax and totals are calculated on the server.
 
 ## Tech stack
@@ -114,6 +119,7 @@ pnpm --filter @restaurant-platform/web dev       # Frontend → http://localhost
 | Floor (waiter phone) | `/floor`               | owner, manager, waiter                                     |
 | Table QR codes       | `/admin/tables`        | owner, manager                                             |
 | Menu                 | `/admin/menu`          | owner, manager                                             |
+| Menus & schedules    | `/admin/menus`         | owner, manager                                             |
 | Online orders        | `/online`              | owner, manager, cashier, waiter (settings: owner, manager) |
 | Guest menu           | `/t/:qrToken`          | customers                                                  |
 | Online ordering      | `/order/:storeToken`   | customers                                                  |

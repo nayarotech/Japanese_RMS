@@ -12,6 +12,7 @@ import { requireStaff } from "./modules/identity/http/middleware.js";
 import { kitchenRoutes } from "./modules/kitchen/http/routes.js";
 import { menuMediaRoutes, menuRoutes } from "./modules/menus/http/routes.js";
 import {
+  getOnlineHours,
   onlineOrderPublicRoutes,
   onlineOrderStaffRoutes,
   syncOnlineOrderFromKitchen,
@@ -75,7 +76,8 @@ export function createApp(
   // Everything below requires an authenticated staff session (and CSRF on mutations).
   api.use(requireStaff(deps));
   api.use(tableRoutes(deps));
-  api.use(menuRoutes(deps));
+  // Online ordering hours feed the admin menu preview (injected: no menus -> online-orders import).
+  api.use(menuRoutes(deps, { onlineHours: getOnlineHours }));
   api.use(storefrontRoutes(deps));
   api.use(orderRoutes(deps));
   // Kitchen progress on an online order's ticket drives that order's status (injected: no kitchen -> online-orders import).

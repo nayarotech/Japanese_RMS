@@ -11,8 +11,41 @@ import type { Tx } from "../../infrastructure/database/db.js";
 import type { ObjectStorage } from "../../infrastructure/storage/object-storage.js";
 import { Errors } from "../../shared/errors/app-error.js";
 import { type MenuImageView, toImageView } from "./images/index.js";
+import {
+  type MenuTime,
+  type ResolvedMenus,
+  assertItemsOrderableAt,
+  resolveAvailableMenus,
+} from "./scheduling/availability.js";
 
 export type { MenuImageView } from "./images/index.js";
+export {
+  AVAILABILITY_MODES,
+  MENU_TYPES,
+  ORDERING_CONTEXTS,
+  type AvailabilityMode,
+  type MenuType,
+  type OperatingWindow,
+  type OrderingContext,
+  type ScheduleWindow,
+} from "./domain/availability.js";
+export {
+  type MenuTime,
+  type ResolvedMenus,
+  assertItemsOrderableAt,
+  availableMenuIdsAt,
+  resolveAvailableMenus,
+} from "./scheduling/availability.js";
+export {
+  type MenuAdminView,
+  type MenuInput,
+  MAX_ITEMS_PER_MENU,
+  assignNewItem,
+  createMenu,
+  deleteMenu,
+  listMenus,
+  updateMenu,
+} from "./scheduling/admin.js";
 
 export interface LocalizedText {
   ja: string;
@@ -160,13 +193,15 @@ export interface OrderableItem {
 
 /**
  * Loads items for an order at their CURRENT server-side price and the tax rate of the channel
- * (dine-in or takeout/delivery). Throws if any id is unknown, inactive, unavailable, or belongs to another location.
+ * (dine-in or takeout/delivery). Throws if any id is unknown, inactive, unavailable, belongs to another location,
+ * or is not on a menu that is available at the authoritative service time `at` (menu schedules).
  */
 export async function getOrderableItems(
   tx: Tx,
   locationId: string,
   ids: readonly string[],
-  channel: TaxChannel = "dine_in",
+  channel: TaxChannel,
+  at: MenuTime,
 ): Promise<Map<string, OrderableItem>> {
   const unique = [...new Set(ids)];
   const rows = await tx
@@ -210,7 +245,88 @@ export async function getOrderableItems(
   const missing = unique.filter((id) => !map.has(id));
   if (missing.length > 0)
     throw Errors.unprocessable("item_not_found", "Unknown menu item", { menuItemIds: missing });
+  await assertItemsOrderableAt(tx, locationId, unique, at);
   return map;
+}
+
+export interface MenuAvailabilityView {
+  context: MenuTime["context"];
+  /** The server-decided time this menu is resolved for (now, or the chosen pickup slot). */
+  serviceTime: string;
+  timeZone: string;
+  /** When the set of available menus next changes: clients refresh then (null = no change within a week). */
+  nextChangeAt: string | null;
+  /** True when the store is closed and the menu is shown for browsing only (nothing can be ordered now). */
+  browseOnly: boolean;
+  menus: {
+    id: string;
+    name: LocalizedText;
+    description: { ja: string | null; en: string | null };
+    menuType: ResolvedMenus["menus"][number]["menuType"];
+    isAvailable: boolean;
+    availableUntil: string | null;
+    nextAvailableAt: string | null;
+    /** Items of this menu in menu order. Empty for a menu that is not available (unless browse-only). */
+    itemIds: string[];
+  }[];
+}
+
+export function toAvailabilityView(
+  resolved: ResolvedMenus,
+  opts: { browseOnly?: boolean; withTransitions?: boolean } = {},
+): MenuAvailabilityView {
+  const browseOnly = opts.browseOnly ?? false;
+  return {
+    context: resolved.context,
+    serviceTime: resolved.serviceTime.toISOString(),
+    timeZone: resolved.timeZone,
+    nextChangeAt:
+      opts.withTransitions === false ? null : (resolved.nextChangeAt?.toISOString() ?? null),
+    browseOnly,
+    menus: resolved.menus.map((m) => ({
+      id: m.id,
+      name: m.name,
+      description: m.description,
+      menuType: m.menuType,
+      isAvailable: m.isAvailable,
+      availableUntil: m.availableUntil?.toISOString() ?? null,
+      nextAvailableAt: m.nextAvailableAt?.toISOString() ?? null,
+      itemIds: m.isAvailable || browseOnly ? m.itemIds : [],
+    })),
+  };
+}
+
+/**
+ * The orderable menu at a service time: the same read model as `getMenu(publicView)`, reduced to items on a menu
+ * that is available then (or, `browseOnly`, on any active menu), empty categories dropped. Shared by the table QR
+ * menu, the POS and the online storefront, so every channel shows exactly what the server will accept.
+ */
+export async function getAvailableMenu(
+  tx: Tx,
+  locationId: string,
+  opts: {
+    time: MenuTime;
+    storage: ObjectStorage;
+    browseOnly?: boolean;
+    withTransitions?: boolean;
+  },
+): Promise<{ categories: MenuCategoryView[]; availability: MenuAvailabilityView }> {
+  const [categories, resolved] = await Promise.all([
+    getMenu(tx, locationId, { publicView: true, storage: opts.storage }),
+    resolveAvailableMenus(tx, locationId, opts.time),
+  ]);
+  const visible = opts.browseOnly
+    ? new Set(resolved.menus.flatMap((m) => m.itemIds))
+    : new Set(resolved.availableItemMenus.keys());
+  return {
+    categories: categories
+      .map((c) => ({ ...c, items: c.items.filter((i) => visible.has(i.id)) }))
+      .filter((c) => c.items.length > 0),
+    availability: toAvailabilityView(resolved, {
+      browseOnly: opts.browseOnly ?? false,
+      withTransitions: opts.withTransitions ?? true,
+    }),
+  };
 }
 
 export async function setItemAvailability(

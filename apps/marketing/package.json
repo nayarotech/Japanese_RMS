@@ -1,0 +1,30 @@
+{
+  "name": "@restaurant-platform/marketing",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Public marketing website (Next.js App Router). Separate from the RMS: no auth, no restaurant data.",
+  "scripts": {
+    "dev": "next dev --port 3100",
+    "build": "next build",
+    "start": "next start --port 3100",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "next": "16.4.5",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "server-only": "0.0.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "4.3.4",
+    "@types/node": "26.6.6",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "postcss": "8.5.32",
+    "tailwindcss": "4.3.4",
+    "vitest": "5.1.0"
+  }
+}

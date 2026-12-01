@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
-import type { AppDeps } from "../../../app/deps.js";
+import { type AppDeps, serverNow } from "../../../app/deps.js";
 import { withTenantTransaction } from "../../../infrastructure/database/db.js";
 import {
   parseIdempotencyKey,
@@ -38,7 +38,7 @@ export function orderRoutes(deps: AppDeps): Router {
         { tenantId: ctx.tenantId, scope: `staff-order:${id}`, key, request: body.items },
         async () => ({
           status: 201,
-          body: await placeOrder(tx, ctx, id, body.items),
+          body: await placeOrder(tx, ctx, id, body.items, serverNow(deps)),
         }),
       );
     });

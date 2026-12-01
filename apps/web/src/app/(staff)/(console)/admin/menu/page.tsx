@@ -1,6 +1,11 @@
 "use client";
 /** Menu management: availability (sold-out) toggles, adding and editing items, item photos. Prices are integer yen. */
-import type { MenuItemDto, StaffMenuResponse } from "@restaurant-platform/contracts";
+import type {
+  MenuDto,
+  MenuItemDto,
+  MenusResponse,
+  StaffMenuResponse,
+} from "@restaurant-platform/contracts";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 import { LangToggle } from "../../../../../components/LangToggle";
@@ -12,6 +17,7 @@ import {
   type PhotoChange,
   photoErrorKey,
 } from "../../../../../features/menu/MenuPhotoField";
+import { menuName } from "../../../../../features/menus/availability";
 import { errorKey, staffApi } from "../../../../../lib/api";
 import { formatYen, pickName, ratePercent } from "../../../../../lib/format";
 import { type FormSubmitEvent, field } from "../../../../../lib/forms";
@@ -77,6 +83,8 @@ export default function AdminMenuPage() {
   const t = useTranslations();
   const locale = useLocale();
   const [menu, setMenu] = useState<StaffMenuResponse | null>(null);
+  // Named menus (Lunch, Dinner, All-Day…) each item is on: shown per item; managed on "Menus & Schedules".
+  const [menus, setMenus] = useState<MenuDto[]>([]);
   const [editor, setEditor] = useState<Editor | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -94,9 +102,19 @@ export default function AdminMenuPage() {
         }),
     [t],
   );
+  const loadMenus = useCallback(
+    () =>
+      staffApi
+        .get<MenusResponse>("/menus")
+        .then((r) => setMenus(r.menus))
+        .catch(() => setMenus([])),
+    [],
+  );
   useEffect(() => {
     void load();
-  }, [load]);
+    void loadMenus();
+  }, [load, loadMenus]);
+  const menusOf = (itemId: string) => menus.filter((m) => m.itemIds.includes(itemId));
 
   async function run(fn: () => Promise<unknown>) {
     setError(null);
@@ -160,6 +178,21 @@ export default function AdminMenuPage() {
                           })}
                           {!i.image && <span className="ml-2">· {t("adminMenu.photo.none")}</span>}
                         </p>
+                        {menus.length > 0 && i.isActive && (
+                          <p className="mt-0.5 text-[12px]">
+                            {menusOf(i.id).length === 0 ? (
+                              <span className="font-semibold text-brand-dark">
+                                {t("adminMenu.onNoMenu")}
+                              </span>
+                            ) : (
+                              <span className="text-ink-2">
+                                {menusOf(i.id)
+                                  .map((m) => menuName(m.name, locale))
+                                  .join(" · ")}
+                              </span>
+                            )}
+                          </p>
+                        )}
                       </div>
                       <span className="w-24 text-right text-[15px] font-semibold">
                         {formatYen(i.priceYen, locale)}
@@ -200,10 +233,12 @@ export default function AdminMenuPage() {
         <ItemDialog
           key={editor.session}
           menu={menu}
+          menus={menus}
           item={editing}
           onClose={() => setEditor(null)}
           onSaved={async (itemId, photoFailed) => {
             const fresh = await load();
+            await loadMenus();
             // The item was saved but its photo was not: keep the dialog open on that item so it can be retried.
             if (photoFailed && fresh) setEditor({ session: editor.session, mode: "edit", itemId });
             else setEditor(null);
@@ -216,11 +251,13 @@ export default function AdminMenuPage() {
 
 function ItemDialog({
   menu,
+  menus,
   item,
   onClose,
   onSaved,
 }: {
   menu: StaffMenuResponse;
+  menus: MenuDto[];
   item: MenuItemDto | null;
   onClose: () => void;
   onSaved: (itemId: string, photoFailed: boolean) => Promise<void>;
@@ -232,6 +269,10 @@ function ItemDialog({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [nameForAlt, setNameForAlt] = useState(item ? pickName(item.name, locale) : "");
+  // A new item joins the all-day style menus by default; the manager can choose others.
+  const [menuIds, setMenuIds] = useState<string[]>(() =>
+    menus.filter((m) => m.isActive && m.availabilityMode === "operating_hours").map((m) => m.id),
+  );
 
   async function save(e: FormSubmitEvent) {
     e.preventDefault();
@@ -245,7 +286,9 @@ function ItemDialog({
       await resolveTaxRate(form, "takeoutTaxRateId");
       const fields = readFields(form);
       if (!item) {
-        itemId = (await staffApi.send<{ id: string }>("POST", "/menu/items", fields)).id;
+        itemId = (
+          await staffApi.send<{ id: string }>("POST", "/menu/items", { ...fields, menuIds })
+        ).id;
       } else if (fieldsChanged(fields, item)) {
         await staffApi.send("PUT", `/menu/items/${item.id}`, {
           ...fields,
@@ -365,6 +408,31 @@ function ItemDialog({
           sameAsDineIn
           inputClass={inputClass}
         />
+        {!item && menus.length > 0 && (
+          <fieldset className="space-y-1.5">
+            <legend className="text-[14px] font-medium">{t("adminMenu.menus")}</legend>
+            {menus.map((m) => (
+              <label key={m.id} className="flex items-center gap-2 text-[14px]">
+                <input
+                  type="checkbox"
+                  checked={menuIds.includes(m.id)}
+                  onChange={(e) =>
+                    setMenuIds((cur) =>
+                      e.target.checked ? [...cur, m.id] : cur.filter((x) => x !== m.id),
+                    )
+                  }
+                />
+                {menuName(m.name, locale)}
+                {!m.isActive && (
+                  <span className="text-[12px] text-muted">({t("menuSchedule.inactive")})</span>
+                )}
+              </label>
+            ))}
+            {menuIds.length === 0 && (
+              <p className="text-[12px] font-semibold text-brand-dark">{t("adminMenu.onNoMenu")}</p>
+            )}
+          </fieldset>
+        )}
         {error && <Banner>{error}</Banner>}
         <div className="grid grid-cols-2 gap-2 pt-1">
           <Button className="h-12" onClick={onClose} disabled={saving}>

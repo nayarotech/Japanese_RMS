@@ -4,7 +4,7 @@
  */
 import { type Request, Router } from "express";
 import { z } from "zod";
-import type { AppDeps } from "../../../app/deps.js";
+import { type AppDeps, serverNow } from "../../../app/deps.js";
 import { parseIdempotencyKey } from "../../../infrastructure/database/idempotency.js";
 import { Errors } from "../../../shared/errors/app-error.js";
 import { parse } from "../../../shared/http/validate.js";
@@ -38,6 +38,14 @@ const QuoteBody = z.strictObject({
   fulfillmentType: Fulfillment,
   items: Items,
   address: Address.nullish(),
+  /** Pickup: the slot the customer chose. Items are checked against the menus available at that slot. */
+  pickupTime: z.iso.datetime({ offset: true }).nullish(),
+});
+
+/** Which fulfilment (and pickup slot) the browsing menu is resolved for. Validated against the server's own slots. */
+const StoreQuery = z.strictObject({
+  fulfillment: Fulfillment.optional(),
+  pickupTime: z.iso.datetime({ offset: true }).optional(),
 });
 
 /** Prices, fees, distance and totals are NOT accepted (strict object: unknown fields are rejected with 400). */
@@ -81,7 +89,8 @@ export function onlineOrderPublicRoutes(deps: AppDeps): Router {
   r.get("/public/stores/:token", async (req, res) => {
     const token = parse(StoreToken, req.params["token"]);
     res.setHeader("Cache-Control", "no-store");
-    res.json(await getStorefront(deps, token));
+    const query = parse(StoreQuery, req.query);
+    res.json(await getStorefront(deps, token, serverNow(deps), query));
   });
 
   r.post("/public/stores/:token/quote", async (req, res) => {
@@ -89,7 +98,7 @@ export function onlineOrderPublicRoutes(deps: AppDeps): Router {
     const token = parse(StoreToken, req.params["token"]);
     const body = parse(QuoteBody, req.body);
     await deps.limits.onlineQuotePerIp(req.ip ?? "unknown");
-    res.json(await quoteOnlineOrder(deps, token, body));
+    res.json(await quoteOnlineOrder(deps, token, body, serverNow(deps)));
   });
 
   r.post("/public/stores/:token/orders", async (req, res) => {
@@ -100,7 +109,14 @@ export function onlineOrderPublicRoutes(deps: AppDeps): Router {
     // Anti-spam: per IP and per (hashed) phone number, before any database work.
     await deps.limits.onlineOrderPerIp(req.ip ?? "unknown");
     await deps.limits.onlineOrderPerPhone(phoneRateKey(parseContactPhone(body.contact.phone)));
-    const { replayed, ...placed } = await submitOnlineOrder(deps, token, key, body, meta(req));
+    const { replayed, ...placed } = await submitOnlineOrder(
+      deps,
+      token,
+      key,
+      body,
+      meta(req),
+      serverNow(deps),
+    );
     if (replayed) res.setHeader("Idempotent-Replayed", "true");
     res.setHeader("Cache-Control", "no-store");
     res.status(201).json(placed);

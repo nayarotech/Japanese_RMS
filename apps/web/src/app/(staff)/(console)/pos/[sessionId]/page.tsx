@@ -6,7 +6,7 @@
 import type {
   MenuItemDto,
   SessionDetailResponse,
-  StaffMenuResponse,
+  StaffOrderableMenuResponse,
 } from "@restaurant-platform/contracts";
 import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
@@ -24,8 +24,15 @@ import {
   Spinner,
   Stepper,
 } from "../../../../../components/ui";
+import { MenuTabs } from "../../../../../features/menus/MenuTabs";
+import {
+  ALL_MENUS,
+  filterByMenu,
+  useAvailabilityRefresh,
+  validMenuTab,
+} from "../../../../../features/menus/availability";
 import { useStaff } from "../../../../../features/staff/StaffProvider";
-import { errorKey, newIdempotencyKey, staffApi } from "../../../../../lib/api";
+import { ApiError, errorKey, newIdempotencyKey, staffApi } from "../../../../../lib/api";
 import {
   formatTime,
   formatYen,
@@ -50,7 +57,9 @@ export default function PosPage() {
   const locale = useLocale();
   const router = useRouter();
   const { me, can } = useStaff();
-  const [menu, setMenu] = useState<StaffMenuResponse | null>(null);
+  // The menu staff can order from NOW (server clock, branch time zone): Lunch / Dinner / All-Day as scheduled.
+  const [menu, setMenu] = useState<StaffOrderableMenuResponse | null>(null);
+  const [menuTab, setMenuTab] = useState(ALL_MENUS);
   const [detail, setDetail] = useState<SessionDetailResponse | null>(null);
   const [category, setCategory] = useState("all");
   const [query, setQuery] = useState("");
@@ -74,15 +83,20 @@ export default function PosPage() {
       });
   }, [sessionId, t]);
 
-  useEffect(() => {
+  const loadMenu = useCallback(() => {
     staffApi
-      .get<StaffMenuResponse>("/menu")
+      .get<StaffOrderableMenuResponse>("/menu/orderable")
       .then(setMenu)
       .catch((err: unknown) => {
         setMessage({ tone: "error", text: t(errorKey(err)) });
       });
+  }, [t]);
+  useEffect(() => {
+    loadMenu();
     loadDetail();
-  }, [loadDetail, t]);
+  }, [loadMenu, loadDetail]);
+  // Service periods switch automatically (no manual lunch/dinner toggle): refetch at the server's next transition.
+  useAvailabilityRefresh(menu?.availability, loadMenu);
   useRealtime(
     [
       "order.created",
@@ -91,14 +105,25 @@ export default function PosPage() {
       "table.session.updated",
       "table.session.closed",
       "checkout.completed",
+      "menu.availability.changed",
     ],
-    (_e, p) => {
+    (e, p) => {
+      // An admin changed a menu or its schedule (or we reconnected): the orderable menu may differ now.
+      if (e === "menu.availability.changed" || p["reconnect"] || p["poll"]) loadMenu();
+      if (e === "menu.availability.changed") return;
       if (!p["tableSessionId"] || p["tableSessionId"] === sessionId) loadDetail();
     },
   );
 
+  const menuView = validMenuTab(menu?.availability, menuTab);
+  const orderableIds = useMemo(
+    () => new Set((menu?.categories ?? []).flatMap((c) => c.items.map((i) => i.id))),
+    [menu],
+  );
   const items = useMemo(() => {
-    const all = (menu?.categories ?? []).flatMap((c) => c.items.filter((i) => i.isActive));
+    const all = filterByMenu(menu?.categories ?? [], menu?.availability, menuView).flatMap((c) =>
+      c.items.filter((i) => i.isActive),
+    );
     const q = query.trim().toLowerCase();
     return all.filter(
       (i) =>
@@ -108,7 +133,7 @@ export default function PosPage() {
           (i.name.en ?? "").toLowerCase().includes(q) ||
           (i.code ?? "").toLowerCase().includes(q)),
     );
-  }, [menu, category, query]);
+  }, [menu, menuView, category, query]);
 
   const addItem = (item: MenuItemDto) => {
     if (!item.isAvailable) return;
@@ -126,12 +151,14 @@ export default function PosPage() {
       c.map((l) => (l.key === key ? { ...l, ...patch } : l)).filter((l) => l.quantity > 0),
     );
 
+  // Lines whose item left the orderable menu since it was added (e.g. lunch ended): flagged, never sent silently.
+  const stale = menu ? cart.filter((l) => !orderableIds.has(l.item.id)) : [];
   const previewTotal = cart.reduce((s, l) => s + l.item.priceYen * l.quantity, 0);
   const session = detail?.session;
   const canOrder = session?.status === "open" && can("orders.create");
 
   async function send() {
-    if (cart.length === 0 || !canOrder) return;
+    if (cart.length === 0 || !canOrder || stale.length > 0) return;
     setBusy(true);
     setMessage(null);
     try {
@@ -153,7 +180,12 @@ export default function PosPage() {
       setTab("submitted");
       loadDetail();
     } catch (err) {
-      setMessage({ tone: "error", text: t(errorKey(err)) });
+      const outsideHours = err instanceof ApiError && err.code === "item_not_available_at_time";
+      setMessage({
+        tone: "error",
+        text: outsideHours ? t("pos.notAvailableNow") : t(errorKey(err)),
+      });
+      if (outsideHours) loadMenu();
       loadDetail();
     } finally {
       setBusy(false);
@@ -225,20 +257,31 @@ export default function PosPage() {
               className="h-[46px] w-full rounded-[10px] border border-line bg-white pr-4 pl-[42px] text-[14px] placeholder:text-placeholder"
             />
           </label>
+          <MenuTabs
+            availability={menu.availability}
+            selected={menuView}
+            onSelect={(id) => {
+              setMenuTab(id);
+              setCategory("all");
+            }}
+            variant="staff"
+            className="mt-3.5 pb-1"
+          />
           <div className="mt-3.5 flex gap-2 overflow-x-auto pb-1">
-            {[{ id: "all", name: { ja: t("pos.all"), en: t("pos.all") } }, ...menu.categories].map(
-              (c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  aria-pressed={category === c.id}
-                  onClick={() => setCategory(c.id)}
-                  className={`h-11 shrink-0 rounded-full border px-[18px] text-[14px] font-semibold ${category === c.id ? "border-ink bg-ink text-white" : "border-line bg-white text-ink-2"}`}
-                >
-                  {pickName(c.name, locale)}
-                </button>
-              ),
-            )}
+            {[
+              { id: "all", name: { ja: t("pos.all"), en: t("pos.all") } },
+              ...filterByMenu(menu.categories, menu.availability, menuView),
+            ].map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                aria-pressed={category === c.id}
+                onClick={() => setCategory(c.id)}
+                className={`h-11 shrink-0 rounded-full border px-[18px] text-[14px] font-semibold ${category === c.id ? "border-ink bg-ink text-white" : "border-line bg-white text-ink-2"}`}
+              >
+                {pickName(c.name, locale)}
+              </button>
+            ))}
           </div>
           <div className="mt-3.5 grid min-h-0 flex-1 auto-rows-min grid-cols-2 gap-3 overflow-y-auto md:grid-cols-3 xl:grid-cols-4">
             {items.map((i) => (
@@ -302,6 +345,20 @@ export default function PosPage() {
               <Banner tone={message.tone}>{message.text}</Banner>
             </div>
           )}
+          {stale.length > 0 && (
+            <div className="px-5 pt-3">
+              <Banner>
+                {t("pos.staleLines", { count: stale.length })}{" "}
+                <button
+                  type="button"
+                  className="font-bold underline underline-offset-2"
+                  onClick={() => setCart((c) => c.filter((l) => orderableIds.has(l.item.id)))}
+                >
+                  {t("pos.removeStale")}
+                </button>
+              </Banner>
+            </div>
+          )}
           <div className="min-h-0 flex-1 overflow-y-auto px-5">
             {tab === "cart" ? (
               cart.length === 0 ? (
@@ -314,9 +371,15 @@ export default function PosPage() {
                         <p className="truncate text-[14px] font-medium">
                           {pickName(l.item.name, locale)}
                         </p>
-                        <p className="text-[12px] text-muted">
-                          {t("pos.unit", { price: formatYen(l.item.priceYen, locale) })}
-                        </p>
+                        {!orderableIds.has(l.item.id) ? (
+                          <p className="text-[12px] font-semibold text-brand-dark">
+                            {t("pos.lineNotAvailableNow")}
+                          </p>
+                        ) : (
+                          <p className="text-[12px] text-muted">
+                            {t("pos.unit", { price: formatYen(l.item.priceYen, locale) })}
+                          </p>
+                        )}
                       </div>
                       <Stepper
                         value={l.quantity}
@@ -429,7 +492,7 @@ export default function PosPage() {
               <Button
                 variant="dark"
                 className="h-14 text-[15px]"
-                disabled={busy || cart.length === 0 || !canOrder}
+                disabled={busy || cart.length === 0 || !canOrder || stale.length > 0}
                 onClick={() => void send()}
               >
                 {t("pos.sendToKitchen")}
