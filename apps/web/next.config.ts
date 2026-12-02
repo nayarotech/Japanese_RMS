@@ -26,6 +26,11 @@ const config: NextConfig = {
   // Do not let the framework write files into the repository at dev time.
   agentRules: false,
   reactStrictMode: true,
+  // Dev only: let phones on the LAN load dev assets when opening the app by IP (e.g. 192.168.1.95).
+  allowedDevOrigins: (process.env["WEB_DEV_ALLOWED_HOSTS"] ?? "")
+    .split(",")
+    .map((h) => h.trim())
+    .filter(Boolean),
   env: {
     NEXT_PUBLIC_SOCKET_URL: process.env.NEXT_PUBLIC_SOCKET_URL ?? "",
     // Delivery-area map tiles (Leaflet). Empty = OpenStreetMap's public tiles, fine for low staff-only traffic.

@@ -7,6 +7,7 @@
 import type { FloorBoardResponse, RealtimeEvent } from "@restaurant-platform/contracts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, staffApi } from "../../lib/api";
+import { randomId } from "../../lib/random-id";
 import { useRealtime } from "../../lib/realtime";
 
 const EVENTS: readonly RealtimeEvent[] = [
@@ -69,7 +70,7 @@ export function useFloorBoard(onReadyAlert: (alert: ReadyAlert) => void) {
         ? (payload["items"] as ReadyAlert["items"]).slice(0, 6)
         : [];
       alertRef.current({
-        id: typeof payload["eventId"] === "string" ? payload["eventId"] : crypto.randomUUID(),
+        id: typeof payload["eventId"] === "string" ? payload["eventId"] : randomId(),
         tableName: payload["tableName"],
         items,
       });

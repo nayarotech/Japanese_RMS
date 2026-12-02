@@ -33,6 +33,7 @@ import {
 } from "../../../../../features/menus/availability";
 import { useStaff } from "../../../../../features/staff/StaffProvider";
 import { ApiError, errorKey, newIdempotencyKey, staffApi } from "../../../../../lib/api";
+import { randomId } from "../../../../../lib/random-id";
 import {
   formatTime,
   formatYen,
@@ -142,7 +143,7 @@ export default function PosPage() {
       const plain = c.find((l) => l.item.id === item.id && l.note === "");
       if (plain)
         return c.map((l) => (l === plain ? { ...l, quantity: Math.min(99, l.quantity + 1) } : l));
-      return [...c, { key: crypto.randomUUID(), item, quantity: 1, note: "" }];
+      return [...c, { key: randomId(), item, quantity: 1, note: "" }];
     });
     setTab("cart");
   };

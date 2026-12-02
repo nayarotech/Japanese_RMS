@@ -8,6 +8,7 @@
  * restaurant or table can never be submitted to another. Stored data is untrusted and validated on load.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { randomId } from "../../lib/random-id";
 import type { CustomerMenuItem } from "./types";
 
 export const NOTE_MAX = 140;
@@ -123,7 +124,7 @@ export function useCart(
       if (cur.length >= LINES_MAX) return cur;
       return [
         ...cur,
-        { key: crypto.randomUUID(), itemId: item.id, quantity, note: n, name: item.name },
+        { key: randomId(), itemId: item.id, quantity, note: n, name: item.name },
       ];
     });
   }, []);
@@ -150,7 +151,7 @@ export function useCart(
             l.key === key && l.quantity > 1
               ? [
                   { ...l, quantity: l.quantity - 1 },
-                  { ...l, key: crypto.randomUUID(), quantity: 1, note: "" },
+                  { ...l, key: randomId(), quantity: 1, note: "" },
                 ]
               : [l],
           ),

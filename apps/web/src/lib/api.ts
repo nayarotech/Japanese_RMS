@@ -3,6 +3,7 @@
  * Mutations carry the CSRF token (kept in memory only) and, where required, an Idempotency-Key.
  */
 import type { ApiErrorBody } from "@restaurant-platform/contracts";
+import { randomId } from "./random-id";
 
 export class ApiError extends Error {
   constructor(
@@ -37,7 +38,7 @@ export interface ApiClient {
 }
 
 export function newIdempotencyKey(): string {
-  return crypto.randomUUID();
+  return randomId();
 }
 
 export function createApiClient(): ApiClient {
