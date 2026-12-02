@@ -42,6 +42,8 @@ export function paymentRoutes(deps: AppDeps): Router {
     res.status(result.status).json(result.body);
   });
 
+  // Not entitlement-gated (wind-down): closing a session with nothing billable only frees the table and revokes
+  // guest devices, which a suspended restaurant must still be able to do.
   r.post("/sessions/:id/close", async (req, res) => {
     const ctx = staff(req);
     requirePermission(ctx, "sessions.manage");
@@ -50,6 +52,7 @@ export function paymentRoutes(deps: AppDeps): Router {
     res.status(204).end();
   });
 
+  // Not entitlement-gated: issued receipts are the restaurant's records and stay readable during a suspension.
   r.get("/receipts/:id", async (req, res) => {
     const ctx = staff(req);
     requirePermission(ctx, "receipts.view");

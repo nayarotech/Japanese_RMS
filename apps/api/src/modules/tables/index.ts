@@ -123,6 +123,15 @@ export async function updateTable(
     sortOrder?: number | undefined;
   },
 ): Promise<void> {
+  // Branch scope first: another branch's table is "not found" (never a version conflict, and its occupancy is never
+  // revealed through the table_occupied check below).
+  const own = await tx
+    .selectFrom("restaurant_tables")
+    .select("id")
+    .where("id", "=", tableId)
+    .where("location_id", "=", ctx.locationId)
+    .executeTakeFirst();
+  if (!own) throw Errors.notFound("table");
   if (input.isActive === false) {
     const active = await findActiveSessionForTable(tx, tableId);
     if (active)

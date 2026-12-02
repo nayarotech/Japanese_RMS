@@ -17,3 +17,18 @@ export function verifyDummy(password: string): Promise<boolean> {
   dummyHash ??= hash("not-a-real-password-placeholder", OPTIONS);
   return dummyHash.then((h) => verifyPassword(h, password)).then(() => false);
 }
+
+export const MIN_PASSWORD_LENGTH = 12;
+export const MAX_PASSWORD_LENGTH = 200;
+
+/** Shared password policy for owners, staff and platform operators (length-based, per NIST SP 800-63B). */
+export function passwordPolicyProblem(password: string, email: string): string | null {
+  if (password.length < MIN_PASSWORD_LENGTH)
+    return `at least ${String(MIN_PASSWORD_LENGTH)} characters`;
+  if (password.length > MAX_PASSWORD_LENGTH)
+    return `at most ${String(MAX_PASSWORD_LENGTH)} characters`;
+  if (password.trim().toLowerCase() === email.trim().toLowerCase())
+    return "must not be the email address";
+  if (new Set(password).size < 4) return "too simple";
+  return null;
+}

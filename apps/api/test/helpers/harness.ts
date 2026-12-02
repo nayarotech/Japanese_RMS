@@ -2,7 +2,7 @@
  * Integration-test harness: real PostgreSQL (runtime role, RLS enforced), real Redis, real Express app.
  * The migrator connection is used ONLY to create fixtures (as production onboarding tooling would).
  */
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { loadConfig } from "@restaurant-platform/config";
 import { Kysely, PostgresDialect } from "kysely";
 import pg from "pg";
@@ -26,6 +26,7 @@ import {
   createMemoryStorage,
 } from "../../src/infrastructure/storage/object-storage.js";
 import { type Geocoder, createStaticDemoGeocoder } from "../../src/modules/integrations/index.js";
+import { SecretBox } from "../../src/modules/platform-admin/security/secrets.js";
 import {
   DEFAULT_RATE_LIMITS,
   type RateLimitConfig,
@@ -34,6 +35,9 @@ import {
 
 export const TEST_PASSWORD = "test-password-not-secret-1";
 export const ORIGIN = "http://localhost:3000";
+/** Platform administration host/origin used by platform tests (restaurant requests use the default host). */
+export const ADMIN_HOST = "admin.test";
+export const ADMIN_ORIGIN = "http://admin.test";
 
 const GENEROUS: RateLimitConfig = Object.fromEntries(
   Object.keys(DEFAULT_RATE_LIMITS).map((k) => [k, { points: 10_000, durationSeconds: 60 }]),
@@ -73,9 +77,33 @@ export function createHarness(
     geocoder?: Geocoder;
     /** Server clock for time-based rules (menu schedules, ordering hours). Default: the real clock. */
     clock?: () => Date;
+    /** Redis client for the app and rate limiters (outage tests pass an unreachable one). Default: the test Redis. */
+    redis?: ReturnType<typeof createRedis>;
+    /** Enable the FORRES platform plane (rp_platform pool, admin host, MFA key). */
+    platform?: boolean;
   } = {},
 ): Promise<Harness> {
-  const config = loadConfig({ ...process.env, STORAGE_DRIVER: "memory" });
+  const config = loadConfig({
+    ...process.env,
+    STORAGE_DRIVER: "memory",
+    ...(opts.platform
+      ? {
+          PLATFORM_ADMIN_ENABLED: "true",
+          PLATFORM_ADMIN_HOSTS: ADMIN_HOST,
+          PLATFORM_ADMIN_ORIGINS: ADMIN_ORIGIN,
+          PLATFORM_MFA_KEY: randomBytes(32).toString("base64"),
+        }
+      : {}),
+  });
+  const platformDb = opts.platform
+    ? createDb(
+        createPool(config, {
+          user: config.DATABASE_PLATFORM_USER,
+          password: config.DATABASE_PLATFORM_PASSWORD ?? "",
+          max: 5,
+        }),
+      )
+    : null;
   const storage = createMemoryStorage(config);
   const db = createDb(
     createPool(config, {
@@ -91,7 +119,7 @@ export function createHarness(
       max: 2,
     }),
   );
-  const redis = createRedis(config, "test");
+  const redis = opts.redis ?? createRedis(config, "test");
   const limits = createRateLimiters(
     redis,
     { ...GENEROUS, ...opts.limits },
@@ -106,6 +134,9 @@ export function createHarness(
     storage,
     geocoder: opts.geocoder ?? createStaticDemoGeocoder(),
     ...(opts.clock ? { clock: opts.clock } : {}),
+    ...(platformDb && config.PLATFORM_MFA_KEY
+      ? { platform: { db: platformDb, secrets: new SecretBox(config.PLATFORM_MFA_KEY) } }
+      : {}),
   };
   const migratorDb = migratorDbFor(config);
   return Promise.resolve({
@@ -126,7 +157,9 @@ export function createHarness(
         db.destroy(),
         relayDb.destroy(),
         migratorDb.destroy(),
-        redis.quit(),
+        platformDb?.destroy(),
+        // An injected, never-connected client cannot QUIT: disconnect it instead.
+        opts.redis ? Promise.resolve(redis.disconnect()) : redis.quit(),
       ]);
     },
   });

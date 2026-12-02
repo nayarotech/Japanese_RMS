@@ -1,4 +1,4 @@
-import type { StaffRole } from "../../infrastructure/database/schema.js";
+import type { PlatformRole, StaffRole } from "../../infrastructure/database/schema.js";
 
 /** Built server-side from an authenticated staff session. Never from client-supplied IDs. */
 export interface StaffContext {
@@ -37,4 +37,25 @@ export interface CustomerContext {
   trackingTokenId: string | null;
   requestId: string;
   ip: string | null;
+}
+
+/**
+ * A FORRES platform operator, built server-side from a platform session (never from a staff session). `mfaVerified`
+ * is false only between the password step and the TOTP step; such a context can do nothing but finish MFA or log out.
+ */
+export interface PlatformContext {
+  kind: "platform";
+  sessionId: string;
+  operatorId: string;
+  email: string;
+  displayName: string;
+  role: PlatformRole;
+  permissions: ReadonlySet<string>;
+  mfaVerified: boolean;
+  reauthAt: Date | null;
+  /** "cli" when the provisioning CLI authenticated this operator (same services, same permissions). */
+  channel: "api" | "cli";
+  requestId: string;
+  ip: string | null;
+  userAgent: string | null;
 }

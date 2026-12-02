@@ -22,6 +22,9 @@ services:
       DATABASE_APP_PASSWORD: ${DATABASE_APP_PASSWORD:?set in .env}
       DATABASE_RELAY_USER: ${DATABASE_RELAY_USER:?set in .env}
       DATABASE_RELAY_PASSWORD: ${DATABASE_RELAY_PASSWORD:?set in .env}
+      # Platform administration role (optional locally; needed only with PLATFORM_ADMIN_ENABLED=true).
+      DATABASE_PLATFORM_USER: ${DATABASE_PLATFORM_USER:-rp_platform}
+      DATABASE_PLATFORM_PASSWORD: ${DATABASE_PLATFORM_PASSWORD:-}
       TZ: UTC
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"

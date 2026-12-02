@@ -14,14 +14,14 @@ export interface BootstrapOptions {
   superuser: { user: string; password: string };
   migrator: { user: string; password: string };
   /** Passwords used only if the runtime roles do not exist yet (fresh CI database). */
-  rolePasswords?: { app: string; relay: string };
+  rolePasswords?: { app: string; relay: string; platform: string };
 }
 
 const IDENT = /^[a-z_][a-z0-9_]{0,62}$/;
 
 export async function recreateDatabase(opts: BootstrapOptions): Promise<void> {
-  const { app, relay } = roleNames();
-  for (const id of [opts.database, opts.migrator.user, app, relay]) {
+  const { app, relay, platform } = roleNames();
+  for (const id of [opts.database, opts.migrator.user, app, relay, platform]) {
     if (!IDENT.test(id)) throw new Error(`Unsafe identifier: ${id}`);
   }
   const admin = new pg.Client({
@@ -37,6 +37,7 @@ export async function recreateDatabase(opts: BootstrapOptions): Promise<void> {
       [opts.migrator.user, opts.migrator.password],
       [app, opts.rolePasswords?.app ?? ""],
       [relay, opts.rolePasswords?.relay ?? ""],
+      [platform, opts.rolePasswords?.platform ?? ""],
     ];
     for (const [name, password] of roles) {
       const exists = await admin.query("SELECT 1 FROM pg_roles WHERE rolname = $1", [name]);
@@ -67,10 +68,10 @@ export async function recreateDatabase(opts: BootstrapOptions): Promise<void> {
   try {
     await dbAdmin.query(`
       REVOKE ALL ON DATABASE ${opts.database} FROM PUBLIC;
-      GRANT CONNECT ON DATABASE ${opts.database} TO ${opts.migrator.user}, ${app}, ${relay};
+      GRANT CONNECT ON DATABASE ${opts.database} TO ${opts.migrator.user}, ${app}, ${relay}, ${platform};
       REVOKE CREATE ON SCHEMA public FROM PUBLIC;
       CREATE SCHEMA app AUTHORIZATION ${opts.migrator.user};
-      GRANT USAGE ON SCHEMA app TO ${app}, ${relay};
+      GRANT USAGE ON SCHEMA app TO ${app}, ${relay}, ${platform};
       ALTER DEFAULT PRIVILEGES FOR ROLE ${opts.migrator.user} IN SCHEMA app GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO ${app};
       ALTER DEFAULT PRIVILEGES FOR ROLE ${opts.migrator.user} IN SCHEMA app GRANT USAGE, SELECT ON SEQUENCES TO ${app};
     `);

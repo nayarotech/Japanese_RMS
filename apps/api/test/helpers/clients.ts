@@ -14,7 +14,7 @@ export interface StaffClient {
   post(path: string, body?: object, headers?: Record<string, string>): request.Test;
   patch(path: string, body?: object): request.Test;
   put(path: string, body?: object): request.Test;
-  del(path: string): request.Test;
+  del(path: string, body?: object): request.Test;
 }
 
 function cookieFrom(res: request.Response): string {
@@ -24,11 +24,16 @@ function cookieFrom(res: request.Response): string {
   return c;
 }
 
-export async function loginStaff(app: App, email: string, password: string): Promise<StaffClient> {
+export async function loginStaff(
+  app: App,
+  email: string,
+  password: string,
+  opts: { locationId?: string } = {},
+): Promise<StaffClient> {
   const res = await request(app)
     .post("/api/v1/auth/login")
     .set("Origin", ORIGIN)
-    .send({ email, password });
+    .send({ email, password, ...opts });
   if (res.status !== 200)
     throw new Error(`login failed ${res.status}: ${JSON.stringify(res.body)}`);
   const cookie = cookieFrom(res);
@@ -46,7 +51,10 @@ export async function loginStaff(app: App, email: string, password: string): Pro
         .send(body),
     patch: (p, body = {}) => withAuth(request(app).patch(`/api/v1${p}`)).send(body),
     put: (p, body = {}) => withAuth(request(app).put(`/api/v1${p}`)).send(body),
-    del: (p) => withAuth(request(app).delete(`/api/v1${p}`)),
+    del: (p, body) => {
+      const t = withAuth(request(app).delete(`/api/v1${p}`));
+      return body ? t.send(body) : t;
+    },
   };
 }
 

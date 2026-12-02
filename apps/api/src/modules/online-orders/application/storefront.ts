@@ -26,6 +26,7 @@ import {
 } from "../../orders/index.js";
 import { type LocationSettings, getLocationSettings } from "../../restaurants/index.js";
 import { getFeaturedItemIds, getStorefrontProfile } from "../../storefront/index.js";
+import { isTenantActive, tenantInactive } from "../../tenants/index.js";
 import { type FeeTier, cleanText, deliveryRadiusM, normalizePhone } from "../domain/delivery.js";
 import { type HoursWindow, isOpenAt, pickupSlots } from "../domain/schedule.js";
 import {
@@ -67,26 +68,29 @@ interface StoreContext {
   hours: HoursWindow[];
   tiers: FeeTier[];
   features: ReadonlySet<FeatureKey>;
+  /** A suspended/closed restaurant takes no new online orders (customers' existing order tracking still works). */
+  tenantActive: boolean;
 }
 
 async function loadStore(
   tx: Tx,
   ref: { tenantId: string; locationId: string },
 ): Promise<StoreContext> {
-  const [location, brand, settings, hours, tiers, ent] = await Promise.all([
+  const [location, brand, settings, hours, tiers, ent, tenantActive] = await Promise.all([
     getLocationSettings(tx, ref.locationId),
     getTenantBrand(tx, ref.tenantId),
     getSettings(tx, ref.locationId),
     getHours(tx, ref.locationId),
     getTiers(tx, ref.locationId),
     resolveEntitlements(tx, ref.locationId),
+    isTenantActive(tx, ref.tenantId),
   ]);
-  return { ...ref, location, brand, settings, hours, tiers, features: ent.features };
+  return { ...ref, location, brand, settings, hours, tiers, features: ent.features, tenantActive };
 }
 
 function availability(store: StoreContext, geocoderEnabled: boolean, now: Date) {
   const s = store.settings;
-  const active = store.features.has("online_ordering") && s.enabled;
+  const active = store.tenantActive && store.features.has("online_ordering") && s.enabled;
   const pickup =
     active && store.features.has("pickup_ordering") && s.pickupEnabled && s.payAtHandoverEnabled;
   const delivery =
@@ -159,6 +163,7 @@ function assertCanOrder(
   geocoderEnabled: boolean,
   now: Date,
 ) {
+  if (!store.tenantActive) throw tenantInactive();
   if (!store.features.has("online_ordering")) throw Errors.notEntitled("online_ordering");
   if (type === "pickup" && !store.features.has("pickup_ordering"))
     throw Errors.notEntitled("pickup_ordering");

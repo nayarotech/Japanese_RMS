@@ -11,6 +11,7 @@ import { AppError } from "../../../shared/errors/app-error.js";
 import type { StaffContext } from "../../../shared/types/access-context.js";
 import { recordAudit } from "../../audit/index.js";
 import { permissionsFor } from "../../authorization/index.js";
+import { isTenantActive } from "../../tenants/index.js";
 import { hashPassword, verifyDummy, verifyPassword } from "./passwords.js";
 
 const MAX_FAILED_LOGINS = 10;
@@ -162,8 +163,10 @@ export async function authenticateStaff(
     .executeTakeFirst();
   if (!session || session.status !== "active") return null;
 
-  // Role is read on every request so role changes and membership removal apply immediately.
+  // Role AND restaurant status are read on every request (and every socket revalidation): role changes, membership
+  // removal and restaurant suspension apply immediately, even to sessions created before the change.
   const role = await withTenantTransaction(db, { tenantId: session.tenant_id }, async (tx) => {
+    if (!(await isTenantActive(tx, session.tenant_id))) return null;
     const m = await tx
       .selectFrom("location_memberships")
       .select("role")

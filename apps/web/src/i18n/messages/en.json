@@ -827,5 +827,44 @@
       "too_many_menus": "This store has the maximum number of menus.",
       "validation_failed": "Check the entries (name and times are required)."
     }
+  },
+  "activation": {
+    "title": "Activate your account",
+    "loading": "Checking your invitation…",
+    "invalid": "This link is invalid or has expired. Please ask for a new invitation.",
+    "intro": "You have been invited to {restaurant} ({branch}) as {role}.",
+    "email": "Account",
+    "displayName": "Your name (optional)",
+    "password": "Choose a password",
+    "passwordHint": "At least 12 characters.",
+    "confirm": "Repeat the password",
+    "existingIntro": "This email already has an account. Enter its current password to add {restaurant}.",
+    "currentPassword": "Current password",
+    "submit": "Activate",
+    "mismatch": "The passwords do not match.",
+    "weakPassword": "This password is too weak. Use at least 12 characters.",
+    "wrongPassword": "The current password is not correct.",
+    "alreadyMember": "This account already has access to this branch.",
+    "inactive": "This restaurant account is not active. Please contact the operator.",
+    "done": "Your account is ready. You can now sign in.",
+    "toLogin": "Go to sign in",
+    "roles": {
+      "owner": "owner",
+      "manager": "manager",
+      "cashier": "cashier",
+      "waiter": "waiter",
+      "kitchen": "kitchen staff"
+    }
+  },
+  "passwordReset": {
+    "title": "Set a new password",
+    "loading": "Checking the link…",
+    "invalid": "This link is invalid or has expired. Please ask for a new one.",
+    "account": "Account: {email}",
+    "password": "New password",
+    "confirm": "Repeat the new password",
+    "submit": "Save new password",
+    "done": "Your password has been changed and all devices have been signed out. Please sign in again.",
+    "toLogin": "Go to sign in"
   }
 }

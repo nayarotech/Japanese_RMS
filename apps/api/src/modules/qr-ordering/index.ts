@@ -14,6 +14,7 @@ import { getAvailableMenu } from "../menus/index.js";
 import { type OrderLineInput, getBill, listSessionOrders, placeOrder } from "../orders/index.js";
 import { getLocationSettings } from "../restaurants/index.js";
 import { getStorefrontProfile } from "../storefront/index.js";
+import { assertTenantActive, isTenantActive } from "../tenants/index.js";
 import {
   findActiveSessionForTable,
   getTableName,
@@ -28,14 +29,17 @@ export async function getPublicTable(deps: AppDeps, token: string, guest: GuestC
   const ref = await resolveQrToken(deps.db, token);
   if (!ref) throw Errors.notFound("table");
   return withTenantTransaction(deps.db, { tenantId: ref.tenantId }, async (tx) => {
-    const [location, brand, tableName, active, entitled, profile] = await Promise.all([
-      getLocationSettings(tx, ref.locationId),
-      getTenantBrand(tx, ref.tenantId),
-      getTableName(tx, ref.tableId),
-      findActiveSessionForTable(tx, ref.tableId),
-      hasFeature(tx, ref.locationId, "table_qr_ordering"),
-      getStorefrontProfile(tx, ref.locationId, deps.storage),
-    ]);
+    const [location, brand, tableName, active, entitled, profile, tenantActive] = await Promise.all(
+      [
+        getLocationSettings(tx, ref.locationId),
+        getTenantBrand(tx, ref.tenantId),
+        getTableName(tx, ref.tableId),
+        findActiveSessionForTable(tx, ref.tableId),
+        hasFeature(tx, ref.locationId, "table_qr_ordering"),
+        getStorefrontProfile(tx, ref.locationId, deps.storage),
+        isTenantActive(tx, ref.tenantId),
+      ],
+    );
     // Only menus available NOW (server clock, branch time zone): a guest cannot unlock dinner at lunchtime.
     const { categories: menu, availability } = await getAvailableMenu(tx, ref.locationId, {
       time: { context: "DINE_IN_QR", serviceTime: serverNow(deps) },
@@ -53,7 +57,8 @@ export async function getPublicTable(deps: AppDeps, token: string, guest: GuestC
         announcement: profile.announcement,
       },
       table: { name: tableName },
-      orderingEnabled: entitled && location.qrOrderingEnabled,
+      // A suspended restaurant shows its menu but takes no QR orders.
+      orderingEnabled: tenantActive && entitled && location.qrOrderingEnabled,
       sessionState: active ? active.status : "none",
       joined,
       availability,
@@ -85,6 +90,7 @@ export async function joinTable(
   const ref = await resolveQrToken(deps.db, token);
   if (!ref) throw Errors.notFound("table");
   return withTenantTransaction(deps.db, { tenantId: ref.tenantId }, async (tx) => {
+    await assertTenantActive(tx, ref.tenantId);
     await requireFeature(tx, ref.locationId, "table_qr_ordering");
     const location = await getLocationSettings(tx, ref.locationId);
     if (!location.qrOrderingEnabled) throw Errors.forbidden();

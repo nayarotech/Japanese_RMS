@@ -7,6 +7,10 @@ try {
   /* CI provides env vars */
 }
 
+// Platform administration role (created by the test bootstrap if missing). Local throwaway default; CI sets its own.
+process.env["DATABASE_PLATFORM_USER"] ??= "rp_platform";
+process.env["DATABASE_PLATFORM_PASSWORD"] ??= "local-dev-only-change-me";
+
 export default defineConfig({
   resolve: { conditions: ["development"] },
   ssr: { resolve: { conditions: ["development"] } },

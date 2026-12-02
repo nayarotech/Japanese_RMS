@@ -1,37 +1,17 @@
 /**
- * Development and test fixtures. Runs with the MIGRATOR connection (platform rows such as brands and
- * plans are not writable by the runtime role). NEVER imported by the running API or worker.
+ * Development and test fixtures. Runs with the MIGRATOR connection (platform rows such as brands are not writable by
+ * the runtime role). NEVER imported by the running API or worker, and refuses to run outside development/test.
  *
- * Plans (DEVELOPMENT FIXTURES, not the commercial matrix): Basic = dine-in features. Standard and Premium = the SAME
- * dine-in features + online ordering. That is the point: one implementation per feature, reused by every package
- * that includes it. Real plan contents are configured by platform operators (docs/architecture/04-…).
+ * Plans are NOT created here: the plan catalogue (Basic, Standard) is shipped by the migration
+ * `2026120101_plan_catalogue`, so fixtures, tests and production all resolve the same plan rows.
  */
-import { type Kysely, sql } from "kysely";
+import { type Kysely, type Transaction, sql } from "kysely";
 import { hashPassword } from "../../modules/identity/application/passwords.js";
 import { STATIC_DEMO_STORE } from "../../modules/integrations/index.js";
 import { newQrToken } from "../security/tokens.js";
+import { assertFixtureEnvironment } from "./environment-guard.js";
 import { DEFAULT_MENU_BACKFILL_SQL } from "./migrations/2026113001_menu_scheduling.js";
 import type { Database, StaffRole } from "./schema.js";
-
-export const DINE_IN_FEATURES = [
-  "table_management",
-  "dine_in_pos",
-  "table_qr_ordering",
-  "kitchen_workflow",
-  "cash_checkout",
-] as const;
-
-export const ONLINE_FEATURES = [
-  "online_ordering",
-  "pickup_ordering",
-  "delivery_management",
-] as const;
-
-const PLAN_FEATURES: Record<string, readonly string[]> = {
-  basic: DINE_IN_FEATURES,
-  standard: [...DINE_IN_FEATURES, ...ONLINE_FEATURES],
-  premium: [...DINE_IN_FEATURES, ...ONLINE_FEATURES],
-};
 
 /** Demo online-ordering setup: always open (00:00-24:00), pickup + delivery, Figma delivery tiers. */
 export const DEMO_DELIVERY_TIERS = [
@@ -55,6 +35,7 @@ export interface FixtureOptions {
   /** Unique slug used in emails/names so several fixtures can coexist (tests create two tenants). */
   slug: string;
   password: string;
+  /** A plan code from the migrated catalogue (`basic` | `standard`). Default `basic`. */
   planCode?: string;
   subscriptionStatus?: "trial" | "active" | "past_due" | "suspended" | "cancelled" | "expired";
   brandHost?: string;
@@ -112,43 +93,35 @@ const DEMO_MENU: { category: [string, string]; items: [string, string, number, s
   { category: ["セット", "Sets"], items: [["日替わりランチ", "Daily lunch set", 1200]] },
 ];
 
-export async function ensurePlans(db: Kysely<Database>): Promise<void> {
-  for (const [code, name] of [
-    ["basic", "Basic"],
-    ["standard", "Standard"],
-    ["premium", "Premium"],
-  ] as const) {
-    const plan = await db
-      .insertInto("plans")
-      .values({ code, name })
-      .onConflict((oc) => oc.column("code").doUpdateSet({ name }))
+const ROLES: readonly StaffRole[] = ["owner", "manager", "cashier", "waiter", "kitchen"];
+
+/** One staff user per role, `<role>@<slug>.example.test`. Platform rows: created outside the tenant transaction. */
+async function createStaffUsers(
+  db: Kysely<Database>,
+  slug: string,
+  password: string,
+): Promise<TenantFixture["users"]> {
+  const passwordHash = await hashPassword(password);
+  const users = {} as TenantFixture["users"];
+  for (const role of ROLES) {
+    const email = `${role}@${slug}.example.test`;
+    const displayName = `${role[0]?.toUpperCase() ?? ""}${role.slice(1)} (${slug})`;
+    const u = await db
+      .insertInto("users")
+      .values({ email, password_hash: passwordHash, display_name: displayName })
       .returning("id")
       .executeTakeFirstOrThrow();
-    const version = await db
-      .insertInto("plan_versions")
-      .values({ plan_id: plan.id, version: 1 })
-      .onConflict((oc) => oc.columns(["plan_id", "version"]).doUpdateSet({ version: 1 }))
-      .returning("id")
-      .executeTakeFirstOrThrow();
-    await db
-      .insertInto("plan_version_features")
-      .values(
-        (PLAN_FEATURES[code] ?? []).map((feature_key) => ({
-          plan_version_id: version.id,
-          feature_key,
-        })),
-      )
-      .onConflict((oc) => oc.columns(["plan_version_id", "feature_key"]).doNothing())
-      .execute();
+    users[role] = { id: u.id, email, password };
   }
+  return users;
 }
 
 export async function createTenantFixture(
   db: Kysely<Database>,
   opts: FixtureOptions,
 ): Promise<TenantFixture> {
-  await ensurePlans(db);
-  const passwordHash = await hashPassword(opts.password);
+  // Demo tenants carry a known password and are assigned plans directly: never in staging/production.
+  assertFixtureEnvironment(process.env);
 
   const brand = await db
     .insertInto("brands")
@@ -163,18 +136,7 @@ export async function createTenantFixture(
       .execute();
   }
 
-  const roles: StaffRole[] = ["owner", "manager", "cashier", "waiter", "kitchen"];
-  const users = {} as TenantFixture["users"];
-  for (const role of roles) {
-    const email = `${role}@${opts.slug}.example.test`;
-    const displayName = `${role[0]?.toUpperCase() ?? ""}${role.slice(1)} (${opts.slug})`;
-    const u = await db
-      .insertInto("users")
-      .values({ email, password_hash: passwordHash, display_name: displayName })
-      .returning("id")
-      .executeTakeFirstOrThrow();
-    users[role] = { id: u.id, email, password: opts.password };
-  }
+  const users = await createStaffUsers(db, opts.slug, opts.password);
 
   const tenantId = (await sql<{ id: string }>`SELECT uuidv7() AS id`.execute(db)).rows[0]?.id;
   if (!tenantId) throw new Error("uuidv7() failed");
@@ -185,183 +147,236 @@ export async function createTenantFixture(
       .insertInto("tenants")
       .values({ id: tenantId, brand_id: brand.id, name: `Tenant ${opts.slug}` })
       .execute();
-    const location = await tx
-      .insertInto("locations")
-      .values({ tenant_id: tenantId, name: `Sample Store (${opts.slug})` })
-      .returning("id")
-      .executeTakeFirstOrThrow();
-    const standard = await tx
-      .insertInto("tax_rates")
-      .values({ tenant_id: tenantId, location_id: location.id, code: "standard", rate_bp: 1000 })
-      .returning("id")
-      .executeTakeFirstOrThrow();
-    const reduced = await tx
-      .insertInto("tax_rates")
-      .values({ tenant_id: tenantId, location_id: location.id, code: "reduced", rate_bp: 800 })
-      .returning("id")
-      .executeTakeFirstOrThrow();
+    return createBranch(tx, { brandId: brand.id, tenantId, users, members: [] }, opts);
+  });
+}
 
-    for (const role of roles) {
-      await tx
-        .insertInto("location_memberships")
-        .values({ tenant_id: tenantId, location_id: location.id, user_id: users[role].id, role })
-        .execute();
-    }
+export interface BranchFixtureOptions {
+  /** Unique slug for this branch's staff accounts. */
+  slug: string;
+  password: string;
+  planCode?: string;
+  subscriptionStatus?: NonNullable<FixtureOptions["subscriptionStatus"]>;
+  online?: boolean;
+  /** Existing users (e.g. branch A's owner) who ALSO get a membership at the new branch, with the given role. */
+  alsoMembers?: { userId: string; role: StaffRole }[];
+}
 
-    const planVersion = await tx
-      .selectFrom("plan_versions as pv")
-      .innerJoin("plans as p", "p.id", "pv.plan_id")
-      .select("pv.id")
-      .where("p.code", "=", opts.planCode ?? "basic")
-      .where("pv.version", "=", 1)
-      .executeTakeFirstOrThrow();
+/**
+ * Adds a second (third, ...) branch to an EXISTING tenant: its own staff accounts, tax rates, tables, menu, default
+ * menu and subscription. Used by the branch-isolation tests (same tenant, so tenant RLS does not separate them).
+ */
+export async function addBranchFixture(
+  db: Kysely<Database>,
+  tenant: Pick<TenantFixture, "tenantId" | "brandId">,
+  opts: BranchFixtureOptions,
+): Promise<TenantFixture> {
+  assertFixtureEnvironment(process.env);
+  const users = await createStaffUsers(db, opts.slug, opts.password);
+  return db.transaction().execute(async (tx) => {
+    await sql`SELECT set_config('app.tenant_id', ${tenant.tenantId}, true)`.execute(tx);
+    return createBranch(
+      tx,
+      { ...tenant, users, members: opts.alsoMembers ?? [] },
+      { ...opts, defaultMenu: true },
+    );
+  });
+}
+
+/** Creates one branch (location) with everything a working store needs. Runs inside the tenant transaction. */
+async function createBranch(
+  tx: Transaction<Database>,
+  branch: {
+    brandId: string;
+    tenantId: string;
+    users: TenantFixture["users"];
+    members: { userId: string; role: StaffRole }[];
+  },
+  opts: Omit<FixtureOptions, "password" | "brandHost">,
+): Promise<TenantFixture> {
+  const { tenantId, users } = branch;
+  const location = await tx
+    .insertInto("locations")
+    .values({ tenant_id: tenantId, name: `Sample Store (${opts.slug})` })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  const standard = await tx
+    .insertInto("tax_rates")
+    .values({ tenant_id: tenantId, location_id: location.id, code: "standard", rate_bp: 1000 })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  const reduced = await tx
+    .insertInto("tax_rates")
+    .values({ tenant_id: tenantId, location_id: location.id, code: "reduced", rate_bp: 800 })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+
+  for (const role of ROLES) {
     await tx
-      .insertInto("subscriptions")
+      .insertInto("location_memberships")
+      .values({ tenant_id: tenantId, location_id: location.id, user_id: users[role].id, role })
+      .execute();
+  }
+  for (const m of branch.members) {
+    await tx
+      .insertInto("location_memberships")
+      .values({ tenant_id: tenantId, location_id: location.id, user_id: m.userId, role: m.role })
+      .execute();
+  }
+
+  const planVersion = await tx
+    .selectFrom("plan_versions as pv")
+    .innerJoin("plans as p", "p.id", "pv.plan_id")
+    .select("pv.id")
+    .where("p.code", "=", opts.planCode ?? "basic")
+    .where("pv.version", "=", 1)
+    .executeTakeFirstOrThrow();
+  await tx
+    .insertInto("subscriptions")
+    .values({
+      tenant_id: tenantId,
+      location_id: location.id,
+      plan_version_id: planVersion.id,
+      status: opts.subscriptionStatus ?? "active",
+      starts_at: new Date(Date.now() - 86_400_000),
+    })
+    .execute();
+
+  const tables: TenantFixture["tables"] = [];
+  for (const [i, t] of (opts.tables ?? DEFAULT_TABLES).entries()) {
+    const row = await tx
+      .insertInto("restaurant_tables")
       .values({
         tenant_id: tenantId,
         location_id: location.id,
-        plan_version_id: planVersion.id,
-        status: opts.subscriptionStatus ?? "active",
-        starts_at: new Date(Date.now() - 86_400_000),
+        name: t.name,
+        capacity: t.capacity,
+        area: t.area,
+        sort_order: i,
       })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    const qrToken = newQrToken();
+    await tx
+      .insertInto("table_qr_tokens")
+      .values({ token: qrToken, tenant_id: tenantId, location_id: location.id, table_id: row.id })
       .execute();
+    tables.push({ id: row.id, name: t.name, qrToken });
+  }
 
-    const tables: TenantFixture["tables"] = [];
-    for (const [i, t] of (opts.tables ?? DEFAULT_TABLES).entries()) {
-      const row = await tx
-        .insertInto("restaurant_tables")
+  const menu: TenantFixture["menu"] = [];
+  for (const [ci, cat] of DEMO_MENU.entries()) {
+    const c = await tx
+      .insertInto("menu_categories")
+      .values({ tenant_id: tenantId, location_id: location.id, sort_order: ci })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    await tx
+      .insertInto("menu_category_translations")
+      .values([
+        { tenant_id: tenantId, category_id: c.id, locale: "ja", name: cat.category[0] },
+        { tenant_id: tenantId, category_id: c.id, locale: "en", name: cat.category[1] },
+      ])
+      .execute();
+    for (const [ii, [ja, en, price, desc]] of cat.items.entries()) {
+      const item = await tx
+        .insertInto("menu_items")
         .values({
           tenant_id: tenantId,
           location_id: location.id,
-          name: t.name,
-          capacity: t.capacity,
-          area: t.area,
-          sort_order: i,
+          category_id: c.id,
+          price_yen: price,
+          tax_rate_id: standard.id,
+          takeout_tax_rate_id: ALCOHOL.has(en) ? standard.id : reduced.id,
+          sort_order: ii,
         })
         .returning("id")
         .executeTakeFirstOrThrow();
-      const qrToken = newQrToken();
       await tx
-        .insertInto("table_qr_tokens")
-        .values({ token: qrToken, tenant_id: tenantId, location_id: location.id, table_id: row.id })
-        .execute();
-      tables.push({ id: row.id, name: t.name, qrToken });
-    }
-
-    const menu: TenantFixture["menu"] = [];
-    for (const [ci, cat] of DEMO_MENU.entries()) {
-      const c = await tx
-        .insertInto("menu_categories")
-        .values({ tenant_id: tenantId, location_id: location.id, sort_order: ci })
-        .returning("id")
-        .executeTakeFirstOrThrow();
-      await tx
-        .insertInto("menu_category_translations")
+        .insertInto("menu_item_translations")
         .values([
-          { tenant_id: tenantId, category_id: c.id, locale: "ja", name: cat.category[0] },
-          { tenant_id: tenantId, category_id: c.id, locale: "en", name: cat.category[1] },
+          {
+            tenant_id: tenantId,
+            menu_item_id: item.id,
+            locale: "ja",
+            name: ja,
+            description: null,
+          },
+          {
+            tenant_id: tenantId,
+            menu_item_id: item.id,
+            locale: "en",
+            name: en,
+            description: desc ?? null,
+          },
         ])
         .execute();
-      for (const [ii, [ja, en, price, desc]] of cat.items.entries()) {
-        const item = await tx
-          .insertInto("menu_items")
-          .values({
-            tenant_id: tenantId,
-            location_id: location.id,
-            category_id: c.id,
-            price_yen: price,
-            tax_rate_id: standard.id,
-            takeout_tax_rate_id: ALCOHOL.has(en) ? standard.id : reduced.id,
-            sort_order: ii,
-          })
-          .returning("id")
-          .executeTakeFirstOrThrow();
-        await tx
-          .insertInto("menu_item_translations")
-          .values([
-            {
-              tenant_id: tenantId,
-              menu_item_id: item.id,
-              locale: "ja",
-              name: ja,
-              description: null,
-            },
-            {
-              tenant_id: tenantId,
-              menu_item_id: item.id,
-              locale: "en",
-              name: en,
-              description: desc ?? null,
-            },
-          ])
-          .execute();
-        menu.push({ id: item.id, nameEn: en, priceYen: price });
-      }
+      menu.push({ id: item.id, nameEn: en, priceYen: price });
     }
+  }
 
-    if (opts.defaultMenu !== false) await sql.raw(DEFAULT_MENU_BACKFILL_SQL).execute(tx);
+  if (opts.defaultMenu !== false) await sql.raw(DEFAULT_MENU_BACKFILL_SQL).execute(tx);
 
-    let storeToken: string | null = null;
-    if (opts.online) {
-      await tx
-        .insertInto("online_ordering_settings")
-        .values({
+  let storeToken: string | null = null;
+  if (opts.online) {
+    await tx
+      .insertInto("online_ordering_settings")
+      .values({
+        tenant_id: tenantId,
+        location_id: location.id,
+        is_enabled: true,
+        pickup_enabled: true,
+        delivery_enabled: true,
+        pickup_prep_minutes: 10,
+        pickup_slot_minutes: 15,
+        pickup_days_ahead: 1,
+        delivery_prep_minutes: 40,
+        min_order_yen: 1000,
+        store_latitude: STATIC_DEMO_STORE.latitude,
+        store_longitude: STATIC_DEMO_STORE.longitude,
+        checkout_note_ja: "アレルギーがある場合は、ご注文時にお知らせください",
+        checkout_note_en: "Please tell us about any allergies when ordering",
+      })
+      .execute();
+    await tx
+      .insertInto("online_ordering_hours")
+      .values(
+        [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
           tenant_id: tenantId,
           location_id: location.id,
-          is_enabled: true,
-          pickup_enabled: true,
-          delivery_enabled: true,
-          pickup_prep_minutes: 10,
-          pickup_slot_minutes: 15,
-          pickup_days_ahead: 1,
-          delivery_prep_minutes: 40,
-          min_order_yen: 1000,
-          store_latitude: STATIC_DEMO_STORE.latitude,
-          store_longitude: STATIC_DEMO_STORE.longitude,
-          checkout_note_ja: "アレルギーがある場合は、ご注文時にお知らせください",
-          checkout_note_en: "Please tell us about any allergies when ordering",
-        })
-        .execute();
-      await tx
-        .insertInto("online_ordering_hours")
-        .values(
-          [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
-            tenant_id: tenantId,
-            location_id: location.id,
-            weekday,
-            opens_at: "00:00",
-            closes_at: "24:00:00",
-          })),
-        )
-        .execute();
-      await tx
-        .insertInto("delivery_fee_tiers")
-        .values(
-          DEMO_DELIVERY_TIERS.map((t) => ({
-            tenant_id: tenantId,
-            location_id: location.id,
-            max_distance_m: t.maxDistanceM,
-            fee_yen: t.feeYen,
-            min_order_yen: t.minOrderYen,
-          })),
-        )
-        .execute();
-      storeToken = newQrToken();
-      await tx
-        .insertInto("online_store_links")
-        .values({ token: storeToken, tenant_id: tenantId, location_id: location.id })
-        .execute();
-    }
+          weekday,
+          opens_at: "00:00",
+          closes_at: "24:00:00",
+        })),
+      )
+      .execute();
+    await tx
+      .insertInto("delivery_fee_tiers")
+      .values(
+        DEMO_DELIVERY_TIERS.map((t) => ({
+          tenant_id: tenantId,
+          location_id: location.id,
+          max_distance_m: t.maxDistanceM,
+          fee_yen: t.feeYen,
+          min_order_yen: t.minOrderYen,
+        })),
+      )
+      .execute();
+    storeToken = newQrToken();
+    await tx
+      .insertInto("online_store_links")
+      .values({ token: storeToken, tenant_id: tenantId, location_id: location.id })
+      .execute();
+  }
 
-    return {
-      brandId: brand.id,
-      tenantId,
-      locationId: location.id,
-      taxRates: { standard: standard.id, reduced: reduced.id },
-      users,
-      tables,
-      menu,
-      storeToken,
-    };
-  });
+  return {
+    brandId: branch.brandId,
+    tenantId,
+    locationId: location.id,
+    taxRates: { standard: standard.id, reduced: reduced.id },
+    users,
+    tables,
+    menu,
+    storeToken,
+  };
 }

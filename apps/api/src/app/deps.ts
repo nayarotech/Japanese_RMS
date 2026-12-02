@@ -5,6 +5,7 @@ import type { Redis } from "../infrastructure/redis/redis.js";
 import type { RateLimiters } from "../infrastructure/security/rate-limit.js";
 import type { ObjectStorage } from "../infrastructure/storage/object-storage.js";
 import type { Geocoder } from "../modules/integrations/index.js";
+import type { SecretBox } from "../modules/platform-admin/security/secrets.js";
 
 /** Explicit dependencies passed to every module (no DI container, no globals). */
 export interface AppDeps {
@@ -22,6 +23,11 @@ export interface AppDeps {
    * tests inject a fixed clock to exercise lunch/dinner transitions deterministically. Never derived from a client.
    */
   clock?: () => Date;
+  /**
+   * FORRES platform administration (only when PLATFORM_ADMIN_ENABLED): a pool on the restricted rp_platform role and
+   * the key that seals operator TOTP secrets. Never used by restaurant routes.
+   */
+  platform?: { db: Db; secrets: SecretBox };
   /** Set once the Socket.IO server exists; used to drop sockets immediately on logout. */
   realtime?: { disconnectStaffSession(sessionId: string): void };
 }

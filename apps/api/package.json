@@ -12,7 +12,8 @@
     "test": "vitest run",
     "db:migrate": "tsx --conditions=development --env-file=../../.env src/infrastructure/database/migrate-cli.ts",
     "db:seed": "tsx --conditions=development --env-file=../../.env src/infrastructure/database/seed-dev.ts",
-    "db:reset": "tsx --conditions=development --env-file=../../.env src/infrastructure/database/reset-dev.ts"
+    "db:reset": "tsx --conditions=development --env-file=../../.env src/infrastructure/database/reset-dev.ts",
+    "platform": "tsx --conditions=development --env-file=../../.env src/cli/platform-admin.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1166.0",

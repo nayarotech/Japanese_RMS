@@ -15,6 +15,10 @@ export default async function setup(): Promise<void> {
     database,
     superuser: { user: e("POSTGRES_SUPERUSER"), password: e("POSTGRES_SUPERUSER_PASSWORD") },
     migrator: { user: e("DATABASE_MIGRATOR_USER"), password: e("DATABASE_MIGRATOR_PASSWORD") },
-    rolePasswords: { app: e("DATABASE_APP_PASSWORD"), relay: e("DATABASE_RELAY_PASSWORD") },
+    rolePasswords: {
+      app: e("DATABASE_APP_PASSWORD"),
+      relay: e("DATABASE_RELAY_PASSWORD"),
+      platform: e("DATABASE_PLATFORM_PASSWORD"),
+    },
   });
 }

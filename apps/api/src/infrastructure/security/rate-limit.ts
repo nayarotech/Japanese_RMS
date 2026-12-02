@@ -25,6 +25,14 @@ export interface RateLimitConfig {
   onlineTrackingPerIp: RateLimitRule;
   menuImageUploadPerSession: RateLimitRule;
   mediaReadPerIp: RateLimitRule;
+  platformLoginPerIp: RateLimitRule;
+  platformLoginPerEmail: RateLimitRule;
+  platformMfaPerSession: RateLimitRule;
+  platformSetupPerIp: RateLimitRule;
+  platformMutationPerSession: RateLimitRule;
+  invitationPerIp: RateLimitRule;
+  passwordResetPerIp: RateLimitRule;
+  resetLinkIssuePerUser: RateLimitRule;
 }
 
 export const DEFAULT_RATE_LIMITS: RateLimitConfig = {
@@ -43,6 +51,16 @@ export const DEFAULT_RATE_LIMITS: RateLimitConfig = {
   // many guests behind one shop Wi-Fi address, and are normally absorbed by browser/CDN caches (immutable URLs).
   menuImageUploadPerSession: { points: 30, durationSeconds: 600 },
   mediaReadPerIp: { points: 1200, durationSeconds: 60 },
+  // Platform administration: few operators, so tight limits; account lockout is a separate, stricter control.
+  platformLoginPerIp: { points: 20, durationSeconds: 600 },
+  platformLoginPerEmail: { points: 5, durationSeconds: 300 },
+  platformMfaPerSession: { points: 5, durationSeconds: 300 },
+  platformSetupPerIp: { points: 10, durationSeconds: 600 },
+  platformMutationPerSession: { points: 60, durationSeconds: 60 },
+  // Restaurant one-time links (activation / password reset): lookups and redemptions per client IP.
+  invitationPerIp: { points: 30, durationSeconds: 600 },
+  passwordResetPerIp: { points: 30, durationSeconds: 600 },
+  resetLinkIssuePerUser: { points: 5, durationSeconds: 3600 },
 };
 
 export type Limiter = (key: string) => Promise<void>;
@@ -60,6 +78,9 @@ export function createRateLimiters(
       keyPrefix: `${prefix}:${name}`,
       points: rule.points,
       duration: rule.durationSeconds,
+      // While Redis is not connected, go straight to the in-memory insurance limiter instead of queueing the command
+      // behind reconnect attempts: requests stay fast AND limited (per replica). Limits are never skipped.
+      rejectIfRedisNotReady: true,
       insuranceLimiter: new RateLimiterMemory({
         points: rule.points,
         duration: rule.durationSeconds,
@@ -88,6 +109,14 @@ export function createRateLimiters(
     onlineTrackingPerIp: make("onlineTrackingPerIp"),
     menuImageUploadPerSession: make("menuImageUploadPerSession"),
     mediaReadPerIp: make("mediaReadPerIp"),
+    platformLoginPerIp: make("platformLoginPerIp"),
+    platformLoginPerEmail: make("platformLoginPerEmail"),
+    platformMfaPerSession: make("platformMfaPerSession"),
+    platformSetupPerIp: make("platformSetupPerIp"),
+    platformMutationPerSession: make("platformMutationPerSession"),
+    invitationPerIp: make("invitationPerIp"),
+    passwordResetPerIp: make("passwordResetPerIp"),
+    resetLinkIssuePerUser: make("resetLinkIssuePerUser"),
   };
 }
 
@@ -96,4 +125,23 @@ export function limitByIp(limiter: Limiter) {
     await limiter(req.ip ?? "unknown");
     next();
   };
+}
+
+/** Process-local limiters (the provisioning CLI: one operator, one process, no Redis needed). */
+export function createMemoryRateLimiters(config: RateLimitConfig): RateLimiters {
+  const entries = (Object.keys(config) as (keyof RateLimitConfig)[]).map((name) => {
+    const rule = config[name];
+    const limiter = new RateLimiterMemory({ points: rule.points, duration: rule.durationSeconds });
+    const fn: Limiter = async (key: string) => {
+      try {
+        await limiter.consume(key);
+      } catch (err) {
+        if (err instanceof RateLimiterRes)
+          throw Errors.rateLimited(Math.ceil(err.msBeforeNext / 1000));
+        throw err;
+      }
+    };
+    return [name, fn] as const;
+  });
+  return Object.fromEntries(entries) as RateLimiters;
 }

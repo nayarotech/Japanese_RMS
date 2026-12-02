@@ -12,6 +12,7 @@ import type { Db, Tx } from "../../infrastructure/database/db.js";
 import { withTenantTransaction } from "../../infrastructure/database/db.js";
 import { newSessionToken, sha256 } from "../../infrastructure/security/tokens.js";
 import type { GuestContext } from "../../shared/types/access-context.js";
+import { isTenantActive } from "../tenants/index.js";
 
 export const GUEST_SESSION_TTL_MS = 4 * 60 * 60 * 1000;
 
@@ -51,6 +52,8 @@ export async function authenticateGuest(
     .executeTakeFirst();
   if (!row) return null;
   const status = await withTenantTransaction(db, { tenantId: row.tenant_id }, async (tx) => {
+    // Suspended restaurant: existing guest phones stop working (no new orders), the dining session data stays.
+    if (!(await isTenantActive(tx, row.tenant_id))) return "closed";
     const s = await tx
       .selectFrom("table_sessions")
       .select("status")

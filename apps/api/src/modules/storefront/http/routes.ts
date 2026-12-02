@@ -86,6 +86,10 @@ export function storefrontRoutes(deps: AppDeps): Router {
     const ctx = staff(req);
     requirePermission(ctx, "storefront.manage");
     await deps.limits.menuImageUploadPerSession(ctx.sessionId);
+    // Same entitlement as PUT /storefront, checked before the upload body is read.
+    await withTenantTransaction(deps.db, ctx, (tx) =>
+      requireFeature(tx, ctx.locationId, "dine_in_pos"),
+    );
     next();
   };
   const readBody = (req: Request, res: Response, next: NextFunction) => {

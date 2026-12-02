@@ -80,9 +80,10 @@ export function tableRoutes(deps: AppDeps): Router {
     const ctx = staff(req);
     requirePermission(ctx, "tables.manage");
     res.json({
-      tables: await withTenantTransaction(deps.db, ctx, (tx) =>
-        listTables(tx, ctx.locationId, { includeInactive: true }),
-      ),
+      tables: await withTenantTransaction(deps.db, ctx, async (tx) => {
+        await requireFeature(tx, ctx.locationId, "table_management");
+        return listTables(tx, ctx.locationId, { includeInactive: true });
+      }),
     });
   });
 
@@ -116,14 +117,24 @@ export function tableRoutes(deps: AppDeps): Router {
     const ctx = staff(req);
     requirePermission(ctx, "tables.manage");
     const id = parse(Id, req.params["id"]);
-    res.json(await withTenantTransaction(deps.db, ctx, (tx) => getQrToken(tx, ctx, id)));
+    res.json(
+      await withTenantTransaction(deps.db, ctx, async (tx) => {
+        await requireFeature(tx, ctx.locationId, "table_management");
+        return getQrToken(tx, ctx, id);
+      }),
+    );
   });
 
   r.post("/tables/:id/qr/rotate", async (req, res) => {
     const ctx = staff(req);
     requirePermission(ctx, "tables.manage");
     const id = parse(Id, req.params["id"]);
-    res.json(await withTenantTransaction(deps.db, ctx, (tx) => rotateQrToken(tx, ctx, id)));
+    res.json(
+      await withTenantTransaction(deps.db, ctx, async (tx) => {
+        await requireFeature(tx, ctx.locationId, "table_management");
+        return rotateQrToken(tx, ctx, id);
+      }),
+    );
   });
 
   r.post("/tables/:id/sessions", async (req, res) => {
@@ -143,6 +154,7 @@ export function tableRoutes(deps: AppDeps): Router {
     requirePermission(ctx, "tables.view");
     const id = parse(Id, req.params["id"]);
     const data = await withTenantTransaction(deps.db, ctx, async (tx) => {
+      await requireFeature(tx, ctx.locationId, "dine_in_pos");
       const session = await getSession(tx, ctx.locationId, id);
       const [orders, bill] = await Promise.all([
         listSessionOrders(tx, id),
@@ -157,7 +169,10 @@ export function tableRoutes(deps: AppDeps): Router {
     const ctx = staff(req);
     requirePermission(ctx, "sessions.manage");
     const id = parse(Id, req.params["id"]);
-    await withTenantTransaction(deps.db, ctx, (tx) => requestBill(tx, ctx, id));
+    await withTenantTransaction(deps.db, ctx, async (tx) => {
+      await requireFeature(tx, ctx.locationId, "dine_in_pos");
+      await requestBill(tx, ctx, id);
+    });
     res.status(204).end();
   });
 
@@ -165,10 +180,15 @@ export function tableRoutes(deps: AppDeps): Router {
     const ctx = staff(req);
     requirePermission(ctx, "sessions.manage");
     const id = parse(Id, req.params["id"]);
-    await withTenantTransaction(deps.db, ctx, (tx) => reopenSession(tx, ctx, id));
+    await withTenantTransaction(deps.db, ctx, async (tx) => {
+      await requireFeature(tx, ctx.locationId, "dine_in_pos");
+      await reopenSession(tx, ctx, id);
+    });
     res.status(204).end();
   });
 
+  // Deliberately NOT entitlement-gated: revoking guest devices only reduces access, and a suspended restaurant must
+  // still be able to lock out a photographed QR session.
   r.post("/sessions/:id/guests/revoke", async (req, res) => {
     const ctx = staff(req);
     requirePermission(ctx, "sessions.manage");

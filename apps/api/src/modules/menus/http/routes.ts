@@ -127,6 +127,7 @@ export function menuRoutes(deps: AppDeps, hooks: MenuRouteHooks = {}): Router {
     const id = parse(Id, req.params["id"]);
     const { isAvailable } = parse(z.strictObject({ isAvailable: z.boolean() }), req.body);
     await withTenantTransaction(deps.db, ctx, async (tx) => {
+      await requireFeature(tx, ctx.locationId, "dine_in_pos");
       await setItemAvailability(tx, ctx.locationId, id, isAvailable);
       await recordAudit(tx, ctx, {
         action: "menu.item.availability_changed",
@@ -194,6 +195,7 @@ export function menuRoutes(deps: AppDeps, hooks: MenuRouteHooks = {}): Router {
       req.body,
     );
     await withTenantTransaction(deps.db, ctx, async (tx) => {
+      await requireFeature(tx, ctx.locationId, "dine_in_pos");
       await updateMenuItem(tx, ctx.tenantId, ctx.locationId, id, body.version, body);
       await recordAudit(tx, ctx, {
         action: "menu.item.updated",
@@ -326,6 +328,10 @@ export function menuRoutes(deps: AppDeps, hooks: MenuRouteHooks = {}): Router {
     const ctx = staff(req);
     requirePermission(ctx, "menu.manage");
     await deps.limits.menuImageUploadPerSession(ctx.sessionId);
+    // Same entitlement as every other menu write, checked before the upload body is read.
+    await withTenantTransaction(deps.db, ctx, (tx) =>
+      requireFeature(tx, ctx.locationId, "dine_in_pos"),
+    );
     next();
   };
   const readImageBody = (req: Request, res: Response, next: NextFunction) => {

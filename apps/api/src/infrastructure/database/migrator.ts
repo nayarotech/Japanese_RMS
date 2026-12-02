@@ -9,6 +9,8 @@ import * as storefront from "./migrations/2026112701_storefront.js";
 import * as floorPickup from "./migrations/2026112801_floor_pickup.js";
 import * as kitchenImmediate from "./migrations/2026112901_kitchen_immediate_preparing.js";
 import * as menuScheduling from "./migrations/2026113001_menu_scheduling.js";
+import * as planCatalogue from "./migrations/2026120101_plan_catalogue.js";
+import * as platformFoundation from "./migrations/2026120201_platform_foundation.js";
 
 /** Static provider: migrations are bundled with the build (no filesystem scanning at runtime). */
 class StaticMigrationProvider implements MigrationProvider {
@@ -22,6 +24,8 @@ class StaticMigrationProvider implements MigrationProvider {
       "2026112801_floor_pickup": floorPickup,
       "2026112901_kitchen_immediate_preparing": kitchenImmediate,
       "2026113001_menu_scheduling": menuScheduling,
+      "2026120101_plan_catalogue": planCatalogue,
+      "2026120201_platform_foundation": platformFoundation,
     });
   }
 }

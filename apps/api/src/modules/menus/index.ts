@@ -395,6 +395,14 @@ export async function updateMenuItem(
   version: number,
   input: MenuItemInput & { isActive?: boolean | undefined },
 ): Promise<void> {
+  // Branch scope first: another branch's item is "not found", not a version conflict.
+  const own = await tx
+    .selectFrom("menu_items")
+    .select("id")
+    .where("id", "=", itemId)
+    .where("location_id", "=", locationId)
+    .executeTakeFirst();
+  if (!own) throw Errors.notFound("menu item");
   await assertCategoryAndTax(tx, locationId, input.categoryId, input.taxRateId);
   if (input.takeoutTaxRateId) await assertTaxRate(tx, locationId, input.takeoutTaxRateId);
   const res = await tx

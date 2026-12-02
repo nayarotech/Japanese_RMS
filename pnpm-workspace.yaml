@@ -10,3 +10,14 @@ onlyBuiltDependencies:
   - "@node-rs/argon2"
   - esbuild
   - sharp
+
+# Security exception (docs/production-implementation/phase-1-foundation.md): engine.io 6.6.12 is the patched release
+# for GHSA-v775-f652-7rv6 and is younger than minimumReleaseAge. Exact version only; remove once it is 14 days old.
+minimumReleaseAgeExclude:
+  - engine.io@6.6.12
+
+# Force patched transitive versions. socket.io 4.8.4 has no newer release, and its dependency tree (engine.io,
+# socket.io-adapter, engine.io-client) still declares ws ~8.21.0. Only the vulnerable ranges are rewritten.
+overrides:
+  engine.io@<6.6.12: 6.6.12 # GHSA-v775-f652-7rv6 (DoS via unhandled upgrade error)
+  ws@>=8.0.0 <8.23.0: 8.23.0 # GHSA-37g9-w4hg-h9qr (memory exhaustion via automatic pong responses)

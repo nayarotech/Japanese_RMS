@@ -29,6 +29,8 @@ import type {
 } from "../../modules/online-orders/domain/status.js";
 export type { KitchenItemStatus, KitchenTicketStatus, TableSessionStatus, TaxRounding };
 export type { FulfillmentType, OnlineOrderStatus, OnlinePaymentMethod, OnlinePaymentStatus };
+import type { PlatformRole } from "../../modules/platform-admin/domain/permissions.js";
+export type { PlatformRole };
 
 export interface BrandsTable {
   id: Generated<string>;
@@ -68,12 +70,23 @@ export interface PlanVersionFeaturesTable {
   plan_version_id: string;
   feature_key: string;
 }
+export type TenantStatus = "active" | "suspended" | "closed";
 export interface TenantsTable {
   id: Generated<string>;
   brand_id: string;
   name: string;
-  status: Generated<"active" | "suspended" | "closed">;
+  status: Generated<TenantStatus>;
   created_at: Generated<Date>;
+  legal_name: ColumnType<string | null, string | null | undefined, string | null>;
+  contact_name: ColumnType<string | null, string | null | undefined, string | null>;
+  contact_email: ColumnType<string | null, string | null | undefined, string | null>;
+  contact_phone: ColumnType<string | null, string | null | undefined, string | null>;
+  notes: ColumnType<string | null, string | null | undefined, string | null>;
+  suspended_at: NullableTimestamp;
+  suspended_reason: ColumnType<string | null, string | null | undefined, string | null>;
+  created_by_operator_id: ColumnType<string | null, string | null | undefined, string | null>;
+  updated_at: Generated<Date>;
+  version: Generated<number>;
 }
 export interface LocationsTable {
   id: Generated<string>;
@@ -87,6 +100,8 @@ export interface LocationsTable {
   receipt_header: string | null;
   receipt_footer: string | null;
   created_at: Generated<Date>;
+  address: ColumnType<string | null, string | null | undefined, string | null>;
+  phone: ColumnType<string | null, string | null | undefined, string | null>;
 }
 export interface TaxRatesTable {
   id: Generated<string>;
@@ -126,6 +141,8 @@ export interface SubscriptionsTable {
   starts_at: Timestamp;
   ends_at: NullableTimestamp;
   created_at: Generated<Date>;
+  created_by_operator_id: ColumnType<string | null, string | null | undefined, string | null>;
+  note: ColumnType<string | null, string | null | undefined, string | null>;
 }
 export interface LocationCountersTable {
   tenant_id: string;
@@ -560,6 +577,115 @@ export interface OnlineOrderTrackingTokensTable {
   revoked_at: NullableTimestamp;
 }
 
+// ---------------------------------------------------------------- platform administration (2026120201)
+type Opt<T> = ColumnType<T | null, T | null | undefined, T | null>;
+export interface PlatformOperatorsTable {
+  id: Generated<string>;
+  email: string;
+  display_name: string;
+  role: PlatformRole;
+  status: Generated<"pending_setup" | "active" | "disabled">;
+  password_hash: Opt<string>;
+  mfa_secret_enc: Opt<Buffer>;
+  mfa_enrolled_at: NullableTimestamp;
+  mfa_last_used_step: Opt<string>;
+  failed_login_count: Generated<number>;
+  locked_until: NullableTimestamp;
+  created_by: string;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+export interface PlatformOperatorSetupTokensTable {
+  id: Generated<string>;
+  token_hash: Buffer;
+  operator_id: string;
+  purpose: "initial_setup" | "recovery";
+  pending_mfa_secret_enc: Opt<Buffer>;
+  expires_at: Timestamp;
+  used_at: NullableTimestamp;
+  revoked_at: NullableTimestamp;
+  created_by: string;
+  created_at: Generated<Date>;
+}
+export interface PlatformRecoveryCodesTable {
+  id: Generated<string>;
+  operator_id: string;
+  code_hash: Buffer;
+  used_at: NullableTimestamp;
+  created_at: Generated<Date>;
+}
+export interface PlatformSessionsTable {
+  id: Generated<string>;
+  token_hash: Buffer;
+  operator_id: string;
+  created_at: Generated<Date>;
+  last_seen_at: Generated<Date>;
+  idle_expires_at: Timestamp;
+  absolute_expires_at: Timestamp;
+  mfa_verified_at: NullableTimestamp;
+  mfa_failed_attempts: Generated<number>;
+  reauth_at: NullableTimestamp;
+  revoked_at: NullableTimestamp;
+  ip: string | null;
+  user_agent: string | null;
+}
+export interface PlatformAuditEventsTable {
+  id: Generated<string>;
+  actor_type: "operator" | "cli" | "restaurant_user" | "system";
+  operator_id: Opt<string>;
+  actor_label: Opt<string>;
+  action: string;
+  outcome: Generated<"success" | "denied" | "failure">;
+  target_type: Opt<string>;
+  target_id: Opt<string>;
+  tenant_id: Opt<string>;
+  location_id: Opt<string>;
+  before: Opt<Record<string, unknown>>;
+  after: Opt<Record<string, unknown>>;
+  reason: Opt<string>;
+  request_id: Opt<string>;
+  ip: Opt<string>;
+  user_agent: Opt<string>;
+  created_at: Generated<Date>;
+}
+export interface PlatformIdempotencyRecordsTable {
+  operator_id: string;
+  scope: string;
+  key: string;
+  request_hash: string;
+  response_status: number | null;
+  response_body: unknown;
+  created_at: Generated<Date>;
+}
+export interface UserInvitationsTable {
+  id: Generated<string>;
+  token_hash: Buffer;
+  tenant_id: string;
+  location_id: string;
+  email: string;
+  role: StaffRole;
+  display_name: Opt<string>;
+  issued_by_kind: "platform" | "staff";
+  issued_by_id: string;
+  expires_at: Timestamp;
+  accepted_at: NullableTimestamp;
+  accepted_user_id: Opt<string>;
+  revoked_at: NullableTimestamp;
+  created_at: Generated<Date>;
+}
+export interface PasswordResetTokensTable {
+  id: Generated<string>;
+  token_hash: Buffer;
+  user_id: string;
+  tenant_id: Opt<string>;
+  issued_by_kind: "platform" | "staff" | "self";
+  issued_by_id: Opt<string>;
+  expires_at: Timestamp;
+  used_at: NullableTimestamp;
+  revoked_at: NullableTimestamp;
+  created_at: Generated<Date>;
+}
+
 export interface Database {
   brands: BrandsTable;
   brand_domains: BrandDomainsTable;
@@ -607,6 +733,14 @@ export interface Database {
   online_order_contacts: OnlineOrderContactsTable;
   online_order_status_history: OnlineOrderStatusHistoryTable;
   online_order_tracking_tokens: OnlineOrderTrackingTokensTable;
+  platform_operators: PlatformOperatorsTable;
+  platform_operator_setup_tokens: PlatformOperatorSetupTokensTable;
+  platform_recovery_codes: PlatformRecoveryCodesTable;
+  platform_sessions: PlatformSessionsTable;
+  platform_audit_events: PlatformAuditEventsTable;
+  platform_idempotency_records: PlatformIdempotencyRecordsTable;
+  user_invitations: UserInvitationsTable;
+  password_reset_tokens: PasswordResetTokensTable;
 }
 
 export type NewRow<T extends keyof Database> = Insertable<Database[T]>;

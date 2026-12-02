@@ -63,7 +63,10 @@ export function orderRoutes(deps: AppDeps): Router {
         ),
       req.body,
     );
-    await withTenantTransaction(deps.db, ctx, (tx) => editOrderItem(tx, ctx, id, body));
+    await withTenantTransaction(deps.db, ctx, async (tx) => {
+      await requireFeature(tx, ctx.locationId, "dine_in_pos");
+      await editOrderItem(tx, ctx, id, body);
+    });
     res.status(204).end();
   });
 
@@ -75,7 +78,10 @@ export function orderRoutes(deps: AppDeps): Router {
       z.strictObject({ reason: z.string().trim().min(1).max(200).nullish() }),
       req.body,
     );
-    await withTenantTransaction(deps.db, ctx, (tx) => voidOrderItem(tx, ctx, id, reason ?? null));
+    await withTenantTransaction(deps.db, ctx, async (tx) => {
+      await requireFeature(tx, ctx.locationId, "dine_in_pos");
+      await voidOrderItem(tx, ctx, id, reason ?? null);
+    });
     res.status(204).end();
   });
 

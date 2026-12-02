@@ -1,19 +1,22 @@
 /**
  * Local development seed: `pnpm --filter @restaurant-platform/api db:seed`.
- * Refuses to run outside development. Uses the MIGRATOR credential.
+ * Uses the MIGRATOR credential. Refuses to run unless ALL of these hold (environment-guard.ts):
+ *  - APP_ENV is explicitly `development` (there is no default), and NODE_ENV is not `production`;
+ *  - the database is on a loopback host without TLS;
+ *  - the database holds no accounts other than `*.example.test` fixture accounts (no real restaurant data).
  *
  * Demo staff logins (LOCAL ONLY): <role>@demo.example.test with password DEV_PASSWORD below,
  * where <role> is owner | manager | cashier | waiter | kitchen.
  */
-import { Kysely, PostgresDialect } from "kysely";
+import { Kysely, PostgresDialect, sql } from "kysely";
 import pg from "pg";
+import { assertLocalDevelopmentDatabase } from "./environment-guard.js";
 import { createTenantFixture } from "./fixtures.js";
 import type { Database } from "./schema.js";
 
 const DEV_PASSWORD = "local-dev-password-2026";
 
-const env = process.env["APP_ENV"] ?? "development";
-if (env !== "development") throw new Error(`Refusing to seed demo data in APP_ENV=${env}`);
+assertLocalDevelopmentDatabase(process.env, "seed demo data");
 
 const db = new Kysely<Database>({
   dialect: new PostgresDialect({
@@ -29,6 +32,16 @@ const db = new Kysely<Database>({
 });
 
 try {
+  // Last line of defence: a database with real accounts is never seeded, whatever the environment variables say.
+  const real = await db
+    .selectFrom("users")
+    .select((eb) => eb.fn.countAll<string>().as("n"))
+    .where(sql<boolean>`lower(email) NOT LIKE '%.example.test'`)
+    .executeTakeFirstOrThrow();
+  if (Number(real.n) > 0)
+    throw new Error(
+      "Refusing to seed demo data: the database contains non-fixture user accounts (real data?)",
+    );
   const existing = await db
     .selectFrom("users")
     .select("id")

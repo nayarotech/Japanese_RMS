@@ -14,3 +14,13 @@
 - Plans (`subscriptions`), brands (`branding`), tenants (`tenants`). It orchestrates them.
 
 **Security:** Requires platform roles, MFA, recent re-authentication for destructive or high-impact actions, and full audit. Separate route prefix (`/api/v1/platform/...`).
+
+## Status (Phase 2A, 2026-12-01)
+
+Implemented: operator identity (setup links, password + mandatory TOTP, recovery codes, step-up), platform sessions,
+RBAC (`domain/permissions.ts`), append-only platform audit, `rp_platform` DB role, transactional + idempotent
+provisioning, branches, plan changes, owner invitations and reset links, immediate restaurant suspension, and the
+platform CLI (`src/cli/platform-admin.ts`). See
+[phase-2a-platform-foundation.md](../../../../../docs/production-implementation/phase-2a-platform-foundation.md).
+Not yet: admin UI, dashboard counts, profile edit, account disable/enable, subscription-level suspend, overrides,
+operator management API, support access grants.

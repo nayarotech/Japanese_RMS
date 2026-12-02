@@ -1,4 +1,4 @@
-import { Router } from "express";
+import { type Request, Router } from "express";
 import { z } from "zod";
 import type { AppDeps } from "../../../app/deps.js";
 import { cookieNames, sessionCookieOptions } from "../../../infrastructure/security/cookies.js";
@@ -8,9 +8,18 @@ import { withTenantTransaction } from "../../../infrastructure/database/db.js";
 import { resolveEntitlements } from "../../entitlements/index.js";
 import { getLocationSettings } from "../../restaurants/index.js";
 import { getTenantBrand } from "../../branding/index.js";
+import {
+  acceptInvitation,
+  completePasswordReset,
+  lookupInvitation,
+  lookupPasswordReset,
+} from "../application/onboarding.js";
 import { login, logout } from "../application/sessions.js";
 import { assertAllowedOrigin, requireStaff, staff } from "./middleware.js";
 import type { StaffContext } from "../../../shared/types/access-context.js";
+
+const LinkToken = z.string().min(1).max(200);
+const NewPassword = z.string().min(1).max(200);
 
 const LoginBody = z.strictObject({
   email: z.email().max(254),
@@ -49,6 +58,50 @@ export function identityRoutes(deps: AppDeps): Router {
     await logout(deps, ctx);
     deps.realtime?.disconnectStaffSession(ctx.sessionId);
     res.clearCookie(names.staff, { path: "/" });
+    res.status(204).end();
+  });
+
+  // ---- one-time links (owner activation, password reset). Public; the token is in the body, never in a URL.
+  const linkMeta = (req: Request) => ({
+    ip: req.ip ?? null,
+    requestId: req.requestId,
+  });
+
+  r.post("/public/invitations/lookup", async (req, res) => {
+    assertAllowedOrigin(deps, req);
+    await deps.limits.invitationPerIp(req.ip ?? "unknown");
+    const { token } = parse(z.strictObject({ token: LinkToken }), req.body);
+    res.setHeader("Cache-Control", "no-store");
+    res.json(await lookupInvitation(deps, token));
+  });
+
+  r.post("/public/invitations/accept", async (req, res) => {
+    assertAllowedOrigin(deps, req);
+    await deps.limits.invitationPerIp(req.ip ?? "unknown");
+    const body = parse(
+      z.strictObject({
+        token: LinkToken,
+        password: NewPassword,
+        displayName: z.string().trim().min(1).max(80).nullish(),
+      }),
+      req.body,
+    );
+    res.json(await acceptInvitation(deps, body.token, body, linkMeta(req)));
+  });
+
+  r.post("/public/password-reset/lookup", async (req, res) => {
+    assertAllowedOrigin(deps, req);
+    await deps.limits.passwordResetPerIp(req.ip ?? "unknown");
+    const { token } = parse(z.strictObject({ token: LinkToken }), req.body);
+    res.setHeader("Cache-Control", "no-store");
+    res.json(await lookupPasswordReset(deps, token));
+  });
+
+  r.post("/public/password-reset/complete", async (req, res) => {
+    assertAllowedOrigin(deps, req);
+    await deps.limits.passwordResetPerIp(req.ip ?? "unknown");
+    const body = parse(z.strictObject({ token: LinkToken, password: NewPassword }), req.body);
+    await completePasswordReset(deps, body.token, body.password, linkMeta(req));
     res.status(204).end();
   });
 

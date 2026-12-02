@@ -19,6 +19,7 @@ import {
 } from "./modules/online-orders/index.js";
 import { orderRoutes } from "./modules/orders/http/routes.js";
 import { paymentRoutes } from "./modules/payments/http/routes.js";
+import { platformRoutes } from "./modules/platform-admin/http/routes.js";
 import { qrOrderingRoutes } from "./modules/qr-ordering/http/routes.js";
 import { storefrontMediaRoutes, storefrontRoutes } from "./modules/storefront/http/routes.js";
 import { tableRoutes } from "./modules/tables/http/routes.js";
@@ -29,6 +30,36 @@ import "./shared/http/express-augment.js";
 
 export interface AppState {
   shuttingDown: boolean;
+}
+
+const REDIS_PING_TIMEOUT_MS = 1000;
+
+async function databaseHealthy(deps: AppDeps): Promise<boolean> {
+  try {
+    await sql`SELECT 1`.execute(deps.db);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Not connected = down immediately (no waiting on the offline queue); connected = PING within a short timeout. */
+async function redisHealthy(deps: AppDeps): Promise<boolean> {
+  if (deps.redis.status !== "ready") return false;
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    const timeout = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => {
+        reject(new Error("redis ping timeout"));
+      }, REDIS_PING_TIMEOUT_MS);
+    });
+    await Promise.race([deps.redis.ping(), timeout]);
+    return true;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export function createApp(
@@ -49,18 +80,28 @@ export function createApp(
   app.get("/health/live", (_req, res) => {
     res.json({ status: "ok" });
   });
+  // Readiness = "this replica can serve requests": PostgreSQL (the source of truth) only. Redis is NOT part of it:
+  // a Redis outage must not pull every replica out of the load balancer. POS, checkout and kitchen HTTP keep
+  // working; rate limits fall back to per-replica memory limiters; real-time hints pause and clients reconcile on
+  // reconnect. Redis health is reported by /health/deps for alerting.
   app.get("/health/ready", async (_req, res) => {
     if (state.shuttingDown) {
       res.status(503).json({ status: "draining" });
       return;
     }
-    try {
-      await sql`SELECT 1`.execute(deps.db);
-      await deps.redis.ping();
-      res.json({ status: "ready" });
-    } catch {
-      res.status(503).json({ status: "unavailable" });
-    }
+    if (await databaseHealthy(deps)) res.json({ status: "ready" });
+    else res.status(503).json({ status: "unavailable" });
+  });
+  // Dependency status for monitoring/alerting (never for load-balancer routing). 503 when any dependency is down.
+  app.get("/health/deps", async (_req, res) => {
+    const [database, redis] = await Promise.all([databaseHealthy(deps), redisHealthy(deps)]);
+    const body = {
+      status: database && redis ? "ok" : "degraded",
+      database: database ? "ok" : "unavailable",
+      redis: redis ? "ok" : "unavailable",
+    };
+    res.setHeader("Cache-Control", "no-store");
+    res.status(database && redis ? 200 : 503).json(body);
   });
 
   const api = express.Router();
@@ -73,6 +114,8 @@ export function createApp(
   api.use(onlineOrderPublicRoutes(deps));
   api.use(storefrontMediaRoutes(deps));
   api.use(menuMediaRoutes(deps));
+  // FORRES platform administration: own host, own cookie, own sessions (404 unless enabled and on an admin host).
+  api.use("/platform", platformRoutes(deps));
   // Everything below requires an authenticated staff session (and CSRF on mutations).
   api.use(requireStaff(deps));
   api.use(tableRoutes(deps));

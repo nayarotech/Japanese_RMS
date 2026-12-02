@@ -46,6 +46,8 @@ jobs:
       DATABASE_APP_PASSWORD: ci-only-app
       DATABASE_RELAY_USER: rp_relay
       DATABASE_RELAY_PASSWORD: ci-only-relay
+      DATABASE_PLATFORM_USER: rp_platform
+      DATABASE_PLATFORM_PASSWORD: ci-only-platform
       REDIS_URL: redis://localhost:6379
       SESSION_SECRET: ci-only-session-secret-not-used-anywhere-else-000
       COOKIE_SECURE: "false"

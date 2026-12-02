@@ -7,9 +7,11 @@ function role(envName: string, fallback: string): string {
   return value;
 }
 
-export function roleNames(): { app: string; relay: string } {
+export function roleNames(): { app: string; relay: string; platform: string } {
   return {
     app: role("DATABASE_APP_USER", "rp_app"),
     relay: role("DATABASE_RELAY_USER", "rp_relay"),
+    // FORRES platform administration (cross-tenant on an explicit allow-list of tables; see the platform migration).
+    platform: role("DATABASE_PLATFORM_USER", "rp_platform"),
   };
 }

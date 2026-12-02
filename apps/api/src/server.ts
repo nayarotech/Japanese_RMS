@@ -13,6 +13,7 @@ import { DEFAULT_RATE_LIMITS, createRateLimiters } from "./infrastructure/securi
 import { createObjectStorage } from "./infrastructure/storage/object-storage.js";
 import { createSocketServer } from "./infrastructure/websocket/socket-server.js";
 import { createGeocoder } from "./modules/integrations/index.js";
+import { SecretBox } from "./modules/platform-admin/security/secrets.js";
 
 const config = loadConfig(process.env);
 const logger = createLogger(config, "api");
@@ -26,6 +27,21 @@ const redis = createRedis(config, "api");
 const pub = createRedis(config, "api-pub");
 const sub = createRedis(config, "api-sub");
 
+// Platform administration (FORRES operators): a separate small pool on the restricted rp_platform role.
+const platformDb =
+  config.PLATFORM_ADMIN_ENABLED && config.DATABASE_PLATFORM_PASSWORD && config.PLATFORM_MFA_KEY
+    ? {
+        db: createDb(
+          createPool(config, {
+            user: config.DATABASE_PLATFORM_USER,
+            password: config.DATABASE_PLATFORM_PASSWORD,
+            max: 3,
+          }),
+        ),
+        secrets: new SecretBox(config.PLATFORM_MFA_KEY),
+      }
+    : undefined;
+
 const deps: AppDeps = {
   config,
   db,
@@ -34,6 +50,7 @@ const deps: AppDeps = {
   limits: createRateLimiters(redis, DEFAULT_RATE_LIMITS),
   storage: createObjectStorage(config),
   geocoder: createGeocoder(config),
+  ...(platformDb ? { platform: platformDb } : {}),
 };
 const state: AppState = { shuttingDown: false };
 const httpServer = createServer(createApp(deps, state));
@@ -63,6 +80,7 @@ async function shutdown(signal: string): Promise<void> {
     });
   });
   await db.destroy();
+  await platformDb?.db.destroy();
   await Promise.allSettled([redis.quit(), pub.quit(), sub.quit()]);
   logger.info("shutdown complete");
   process.exit(0);
