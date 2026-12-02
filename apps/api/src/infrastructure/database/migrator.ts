@@ -11,6 +11,7 @@ import * as kitchenImmediate from "./migrations/2026112901_kitchen_immediate_pre
 import * as menuScheduling from "./migrations/2026113001_menu_scheduling.js";
 import * as planCatalogue from "./migrations/2026120101_plan_catalogue.js";
 import * as platformFoundation from "./migrations/2026120201_platform_foundation.js";
+import * as platformOperations from "./migrations/2026120301_platform_operations.js";
 
 /** Static provider: migrations are bundled with the build (no filesystem scanning at runtime). */
 class StaticMigrationProvider implements MigrationProvider {
@@ -26,6 +27,7 @@ class StaticMigrationProvider implements MigrationProvider {
       "2026113001_menu_scheduling": menuScheduling,
       "2026120101_plan_catalogue": planCatalogue,
       "2026120201_platform_foundation": platformFoundation,
+      "2026120301_platform_operations": platformOperations,
     });
   }
 }

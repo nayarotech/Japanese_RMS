@@ -13,6 +13,12 @@ const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 const apiOrigin = process.env["WEB_INTERNAL_API_URL"] ?? "http://localhost:4000";
 
 const config: NextConfig = {
+  // Isolated build directory for the browser E2E stack (apps/admin/e2e), so it never collides with a running
+  // `next dev` in this app. Unset = the default ".next". That build skips Next's own type check because a running
+  // `next dev` rewrites next-env.d.ts concurrently; `pnpm typecheck` remains the authoritative type check.
+  ...(process.env["NEXT_DIST_DIR"]
+    ? { distDir: process.env["NEXT_DIST_DIR"], typescript: { ignoreBuildErrors: true } }
+    : {}),
   output: "standalone",
   // Monorepo: trace files from the repository root so the standalone server includes workspace packages.
   outputFileTracingRoot: fileURLToPath(new URL("../../", import.meta.url)),

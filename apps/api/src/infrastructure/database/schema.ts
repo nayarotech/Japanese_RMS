@@ -117,6 +117,10 @@ export interface LocationMembershipsTable {
   user_id: string;
   role: StaffRole;
   created_at: Generated<Date>;
+  /** Restaurant-scoped access (2026120301): a disabled membership cannot log in or authenticate. */
+  status: Generated<"active" | "disabled">;
+  disabled_at: NullableTimestamp;
+  disabled_reason: ColumnType<string | null, string | null | undefined, string | null>;
 }
 export interface StaffSessionsTable {
   id: Generated<string>;
@@ -143,6 +147,13 @@ export interface SubscriptionsTable {
   created_at: Generated<Date>;
   created_by_operator_id: ColumnType<string | null, string | null | undefined, string | null>;
   note: ColumnType<string | null, string | null | undefined, string | null>;
+  suspended_at: NullableTimestamp;
+  suspended_reason: ColumnType<string | null, string | null | undefined, string | null>;
+  status_before_suspension: ColumnType<
+    "trial" | "active" | "past_due" | null,
+    "trial" | "active" | "past_due" | null | undefined,
+    "trial" | "active" | "past_due" | null
+  >;
 }
 export interface LocationCountersTable {
   tenant_id: string;

@@ -63,6 +63,7 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm --filter @restaurant-platform/web check:i18n
+      - run: pnpm --filter @restaurant-platform/admin check:i18n
       - name: Tests (unit + PostgreSQL/Redis integration, security, concurrency, WebSocket)
         run: pnpm test
       - run: pnpm build

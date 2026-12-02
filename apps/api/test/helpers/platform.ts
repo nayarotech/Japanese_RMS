@@ -35,6 +35,7 @@ export function adminRequest(h: Harness) {
   return {
     get: (p: string) => base(request(h.app).get(`/api/v1/platform${p}`)),
     post: (p: string) => base(request(h.app).post(`/api/v1/platform${p}`)),
+    patch: (p: string) => base(request(h.app).patch(`/api/v1/platform${p}`)),
     del: (p: string) => base(request(h.app).delete(`/api/v1/platform${p}`)),
   };
 }
@@ -90,6 +91,7 @@ export interface OperatorClient {
   me: { operator: { id: string; role: string }; permissions: string[] };
   get(p: string): request.Test;
   post(p: string, body?: object, headers?: Record<string, string>): request.Test;
+  patch(p: string, body?: object): request.Test;
   del(p: string): request.Test;
 }
 
@@ -108,6 +110,8 @@ export function clientFor(h: Harness, cookie: string, csrf: string): Omit<Operat
     get: (p) => api.get(p).set("Cookie", cookie),
     post: (p, body = {}, headers = {}) =>
       api.post(p).set("Cookie", cookie).set("X-CSRF-Token", csrf).set(headers).send(body),
+    patch: (p, body = {}) =>
+      api.patch(p).set("Cookie", cookie).set("X-CSRF-Token", csrf).send(body),
     del: (p) => api.del(p).set("Cookie", cookie).set("X-CSRF-Token", csrf),
   };
 }

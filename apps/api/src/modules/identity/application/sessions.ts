@@ -74,6 +74,8 @@ export async function login(deps: AppDeps, input: LoginInput): Promise<LoginResu
       .selectFrom("location_memberships")
       .select(["tenant_id", "location_id", "role"])
       .where("user_id", "=", user.id)
+      // A membership disabled by FORRES (restaurant-scoped) grants nothing; other restaurants are unaffected.
+      .where("status", "=", "active")
       .execute(),
   );
   const membership = input.locationId
@@ -172,6 +174,7 @@ export async function authenticateStaff(
       .select("role")
       .where("location_id", "=", session.location_id)
       .where("user_id", "=", session.user_id)
+      .where("status", "=", "active")
       .executeTakeFirst();
     return m?.role ?? null;
   });

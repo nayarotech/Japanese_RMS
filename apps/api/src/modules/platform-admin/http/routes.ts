@@ -41,13 +41,28 @@ import {
 import {
   AddBranchInput,
   ChangeSubscriptionInput,
+  PROVISIONABLE_PLAN_CODES,
   ProvisionRestaurantInput,
   addBranch,
   changeSubscription,
   provisionRestaurant,
 } from "../application/provisioning.js";
 import {
+  AccountAccessInput,
+  RestaurantProfileInput,
+  SubscriptionStatusInput,
+  reactivateSubscription,
+  setOwnerAccess,
+  suspendSubscription,
+  updateRestaurantProfile,
+} from "../application/operations.js";
+import {
+  INVITATION_STATUSES,
+  RESTAURANT_SORTS,
+  getDashboard,
   getRestaurant,
+  listBrands,
+  listInvitations,
   listPlans,
   listPlatformAudit,
   listRestaurants,
@@ -237,15 +252,27 @@ export function platformRoutes(deps: AppDeps): Router {
     res.json({ plans: await listPlans(deps, operator(req)) });
   });
 
+  r.get("/brands", session(), can("platform.view"), async (req, res) => {
+    res.json({ brands: await listBrands(deps, operator(req)) });
+  });
+
+  r.get("/dashboard", session(), can("platform.view"), async (req, res) => {
+    res.json(await getDashboard(deps, operator(req)));
+  });
+
   r.get("/restaurants", session(), can("platform.view"), async (req, res) => {
     const filter = parse(
       z.strictObject({
         q: z.string().trim().max(100).optional(),
         status: z.enum(["active", "suspended", "closed"]).optional(),
+        plan: z.enum(PROVISIONABLE_PLAN_CODES as [string, ...string[]]).optional(),
+        sort: z.enum(RESTAURANT_SORTS).optional(),
+        page: z.coerce.number().int().min(1).max(10_000).optional(),
+        pageSize: z.coerce.number().int().min(1).max(100).optional(),
       }),
       req.query,
     );
-    res.json({ restaurants: await listRestaurants(deps, operator(req), filter) });
+    res.json(await listRestaurants(deps, operator(req), filter));
   });
 
   r.post("/restaurants", session(), can("restaurants.create"), async (req, res) => {
@@ -313,12 +340,85 @@ export function platformRoutes(deps: AppDeps): Router {
     const filter = parse(
       z.strictObject({
         tenantId: z.uuid().optional(),
-        limit: z.coerce.number().int().min(1).max(500).optional(),
+        operator: z.string().trim().min(1).max(254).optional(),
+        action: z
+          .string()
+          .trim()
+          .regex(/^[a-z_.]{1,100}$/)
+          .optional(),
+        outcome: z.enum(["success", "denied", "failure"]).optional(),
+        from: z.iso.datetime({ offset: true }).optional(),
+        to: z.iso.datetime({ offset: true }).optional(),
+        page: z.coerce.number().int().min(1).max(10_000).optional(),
+        pageSize: z.coerce.number().int().min(1).max(100).optional(),
       }),
       req.query,
     );
-    res.json({ events: await listPlatformAudit(deps, operator(req), filter) });
+    res.json(
+      await listPlatformAudit(deps, operator(req), {
+        ...filter,
+        from: filter.from ? new Date(filter.from) : undefined,
+        to: filter.to ? new Date(filter.to) : undefined,
+      }),
+    );
   });
+
+  r.get("/invitations", session(), can("platform.view"), async (req, res) => {
+    const filter = parse(
+      z.strictObject({
+        status: z.enum(INVITATION_STATUSES).optional(),
+        q: z.string().trim().max(100).optional(),
+        page: z.coerce.number().int().min(1).max(10_000).optional(),
+        pageSize: z.coerce.number().int().min(1).max(100).optional(),
+      }),
+      req.query,
+    );
+    res.json(await listInvitations(deps, operator(req), filter));
+  });
+
+  r.patch("/restaurants/:id", session(), can("restaurants.edit"), async (req, res) => {
+    const tenantId = parse(Id, req.params["id"]);
+    const input = parse(RestaurantProfileInput, req.body);
+    res.json(await updateRestaurantProfile(deps, operator(req), tenantId, input));
+  });
+
+  for (const action of ["disable", "enable"] as const) {
+    r.post(
+      `/restaurants/:id/accounts/:userId/${action}`,
+      session(),
+      can("accounts.manage"),
+      async (req, res) => {
+        const tenantId = parse(Id, req.params["id"]);
+        const userId = parse(Id, req.params["userId"]);
+        const input = parse(AccountAccessInput, req.body);
+        res.json(await setOwnerAccess(deps, operator(req), tenantId, userId, action, input));
+      },
+    );
+  }
+
+  r.post("/subscriptions/:id/suspend", session(), can("subscriptions.manage"), async (req, res) => {
+    const id = parse(Id, req.params["id"]);
+    res.json(
+      await suspendSubscription(deps, operator(req), id, parse(SubscriptionStatusInput, req.body)),
+    );
+  });
+
+  r.post(
+    "/subscriptions/:id/reactivate",
+    session(),
+    can("subscriptions.manage"),
+    async (req, res) => {
+      const id = parse(Id, req.params["id"]);
+      res.json(
+        await reactivateSubscription(
+          deps,
+          operator(req),
+          id,
+          parse(SubscriptionStatusInput, req.body),
+        ),
+      );
+    },
+  );
 
   return r;
 }

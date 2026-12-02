@@ -1,0 +1,56 @@
+@import "tailwindcss";
+
+/*
+ * Platform admin theme: ONE place for every colour and font token.
+ * TEMPORARY, brand-neutral tokens (FORRES branding not yet approved). Replace the values here only; components use
+ * the semantic names (accent, ink, line, ...) and never raw colours.
+ * Contrast: text tokens are AA on canvas/white (ink 15.9:1, ink-2 9.1:1, muted 5.8:1, accent 9.6:1).
+ */
+@theme {
+  --color-accent: #1e3a5f;
+  --color-accent-hover: #15304f;
+  --color-accent-soft: #e8eef6;
+  --color-ink: #16191d;
+  --color-ink-2: #383f47;
+  --color-muted: #5b636c;
+  --color-line: #d9dde2;
+  --color-line-soft: #eceef1;
+  --color-canvas: #f5f6f8;
+  --color-panel: #ffffff;
+  --color-sidebar: #111827;
+  --color-sidebar-ink: #d1d5db;
+  --color-ok: #166534;
+  --color-ok-soft: #e7f5ec;
+  --color-warn: #8a4b00;
+  --color-warn-soft: #fdf1df;
+  --color-danger: #a4161a;
+  --color-danger-soft: #fbe9ea;
+  --color-info: #1d4f91;
+  --color-info-soft: #e7effa;
+
+  /* System fonts only: no web-font download at build or run time; Japanese renders with the OS font. */
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI",
+    "Meiryo", "Segoe UI", "Noto Sans JP", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+
+html,
+body {
+  height: 100%;
+}
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+dialog::backdrop {
+  background: rgb(17 24 39 / 0.45);
+}

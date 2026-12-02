@@ -1,0 +1,35 @@
+{
+  "name": "@restaurant-platform/admin",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "FORRES platform administration console (Next.js). Talks only to /api/v1/platform on its own host.",
+  "scripts": {
+    "dev": "next dev --port 3100",
+    "build": "next build",
+    "start": "next start --port 3100",
+    "typecheck": "tsc --noEmit",
+    "check:i18n": "node scripts/check-i18n.mjs",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "next": "16.4.5",
+    "next-intl": "4.14.9",
+    "qrcode": "1.5.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@tailwindcss/postcss": "4.3.4",
+    "@types/node": "26.6.6",
+    "@types/pg": "8.23.1",
+    "@types/qrcode": "1.5.6",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "ioredis": "6.0.0",
+    "pg": "8.23.1",
+    "postcss": "8.5.32",
+    "tailwindcss": "4.3.4"
+  }
+}

@@ -67,6 +67,36 @@ interface Route {
 }
 
 const ROUTES: Route[] = [
+  { name: "GET /dashboard", permission: "platform.view", call: (c) => c.get("/dashboard") },
+  { name: "GET /brands", permission: "platform.view", call: (c) => c.get("/brands") },
+  { name: "GET /invitations", permission: "platform.view", call: (c) => c.get("/invitations") },
+  {
+    name: "PATCH /restaurants/:id",
+    permission: "restaurants.edit",
+    call: (c) => c.patch(`/restaurants/${tenantId}`, { version: 999_999, notes: "rbac" }),
+  },
+  {
+    name: "POST /restaurants/:id/accounts/:userId/disable",
+    permission: "accounts.manage",
+    call: (c) =>
+      c.post(`/restaurants/${tenantId}/accounts/${ownerUserId}/disable`, { reason: "rbac test" }),
+  },
+  {
+    name: "POST /restaurants/:id/accounts/:userId/enable",
+    permission: "accounts.manage",
+    call: (c) =>
+      c.post(`/restaurants/${tenantId}/accounts/${ownerUserId}/enable`, { reason: "rbac test" }),
+  },
+  {
+    name: "POST /subscriptions/:id/suspend",
+    permission: "subscriptions.manage",
+    call: (c) => c.post(`/subscriptions/${randomUUID()}/suspend`, { reason: "rbac test" }),
+  },
+  {
+    name: "POST /subscriptions/:id/reactivate",
+    permission: "subscriptions.manage",
+    call: (c) => c.post(`/subscriptions/${randomUUID()}/reactivate`, { reason: "rbac test" }),
+  },
   { name: "GET /plans", permission: "platform.view", call: (c) => c.get("/plans") },
   { name: "GET /restaurants", permission: "platform.view", call: (c) => c.get("/restaurants") },
   {

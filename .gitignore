@@ -35,3 +35,6 @@ pnpm-debug.log*
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Isolated browser E2E build of the restaurant web app (apps/admin/e2e)
+.next-e2e/

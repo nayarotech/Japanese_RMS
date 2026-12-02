@@ -329,12 +329,16 @@ export async function runPlatformCli(argv: string[], io: CliIO, env: CliEnv): Pr
         return 0;
       }
       case "restaurant:list": {
+        const status = one(args, "status");
+        if (
+          status !== undefined &&
+          status !== "active" &&
+          status !== "suspended" &&
+          status !== "closed"
+        )
+          throw new CliError("--status must be active, suspended or closed");
         await withOperator(env, io, async (deps, ctx) => {
-          io.out(
-            json(
-              await listRestaurants(deps, ctx, { q: one(args, "q"), status: one(args, "status") }),
-            ),
-          );
+          io.out(json(await listRestaurants(deps, ctx, { q: one(args, "q"), status })));
         });
         return 0;
       }
