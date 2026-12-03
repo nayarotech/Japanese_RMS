@@ -16,7 +16,7 @@
     "platform": "tsx --conditions=development --env-file=../../.env src/cli/platform-admin.ts"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "3.1166.0",
+    "@aws-sdk/client-s3": "3.1173.0",
     "@node-rs/argon2": "2.2.2",
     "@restaurant-platform/config": "workspace:*",
     "@restaurant-platform/contracts": "workspace:*",
