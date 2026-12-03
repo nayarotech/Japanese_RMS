@@ -33,7 +33,10 @@
     "main": "メインメニュー",
     "online": "ネット注文",
     "storefront": "店舗ページ",
-    "menus": "メニュー・時間帯"
+    "menus": "メニュー・時間帯",
+    "staff": "スタッフ",
+    "branch": "現在の店舗: {name}",
+    "settings": "設定"
   },
   "auth": {
     "title": "スタッフログイン",
@@ -42,7 +45,9 @@
     "submit": "ログイン",
     "invalid": "メールアドレスまたはパスワードが正しくありません。",
     "rateLimited": "試行回数が多すぎます。数分後に再度お試しください。",
-    "noAccess": "このアカウントにはこの店舗へのアクセス権がありません。"
+    "noAccess": "このアカウントにはこの店舗へのアクセス権がありません。",
+    "chooseBranch": "店舗を選択",
+    "chooseBranchIntro": "このアカウントは複数の店舗で利用されています。ログインする店舗を選んでください。後で切り替える場合は、ログアウトしてからもう一度ログインしてください。"
   },
   "tables": {
     "title": "テーブルマップ",
@@ -884,6 +889,296 @@
     "submit": "パスワードを保存",
     "done": "パスワードを変更し、すべての端末からログアウトしました。もう一度ログインしてください。",
     "toLogin": "ログインへ"
+  },
+  "staffRoles": {
+    "owner": "オーナー",
+    "manager": "マネージャー",
+    "cashier": "レジ担当",
+    "waiter": "ホール担当",
+    "kitchen": "キッチン担当"
+  },
+  "staffAdmin": {
+    "title": "スタッフ管理",
+    "tabs": {
+      "members": "スタッフ",
+      "invitations": "招待"
+    },
+    "you": "（あなた）",
+    "open": "詳細",
+    "openNamed": "{name}の詳細",
+    "done": "完了",
+    "fields": {
+      "email": "メールアドレス",
+      "displayName": "名前",
+      "displayNameOptional": "名前（任意）",
+      "role": "役割",
+      "branch": "店舗",
+      "reason": "理由"
+    },
+    "filters": {
+      "search": "名前またはメールアドレスで検索",
+      "role": "役割",
+      "status": "状態",
+      "branch": "店舗",
+      "allRoles": "すべての役割",
+      "allStatuses": "すべての状態",
+      "allBranches": "すべての店舗",
+      "apply": "検索"
+    },
+    "status": {
+      "active": "有効",
+      "disabled": "無効"
+    },
+    "invitationStatus": {
+      "pending": "承諾待ち",
+      "expired": "期限切れ",
+      "accepted": "承諾済み",
+      "revoked": "取り消し済み"
+    },
+    "empty": {
+      "members": "スタッフはまだいません。最初のスタッフを招待してください。",
+      "filtered": "条件に一致するスタッフはいません。",
+      "invitations": "招待はありません。"
+    },
+    "invite": {
+      "open": "スタッフを招待",
+      "title": "スタッフを招待",
+      "next": "確認へ",
+      "review": "招待内容の確認",
+      "reviewNote": "一回限りの有効化リンクを作成します。リンクはこの画面で一度だけ表示されるので、ご自身で本人に送ってください。",
+      "send": "招待を作成",
+      "roleHint": "オーナーアカウントはFORRESが管理するため、ここでは作成できません。",
+      "managerWarning": "マネージャーは、スタッフ管理を除くすべての機能（メニュー、テーブル、ネット注文の設定など）を利用できます。",
+      "issued": "{email}（{role}）への招待を作成しました。",
+      "linkLabel": "有効化リンク",
+      "linkLabelFor": "{email}の新しい有効化リンク"
+    },
+    "link": {
+      "copy": "コピー",
+      "copied": "コピーしました",
+      "copyFailed": "コピーできませんでした。リンクを選択して手動でコピーしてください。",
+      "onceOnly": "このリンクは一度だけ表示され、この画面を離れると再表示できません。有効期限: {at}",
+      "deliveryNote": "リンクは普段の連絡手段で本人に送ってください（メール送信機能はまだありません）。リンクを知っている人は誰でもアカウントを有効化できるため、本人以外には送らないでください。"
+    },
+    "member": {
+      "title": "スタッフ",
+      "branches": "店舗と役割",
+      "selfNote": "ご自身のアカウントです。自分の役割やアクセス権は変更できません。",
+      "ownerNote": "オーナーアカウントはFORRESが管理しています。変更はFORRESにご連絡ください。",
+      "changeRole": "役割を変更",
+      "disable": "無効化",
+      "enable": "再有効化",
+      "disabledSince": "{at}に無効化。理由: {reason}",
+      "addBranch": "別の店舗を追加",
+      "assign": "追加",
+      "passwordReset": "パスワード",
+      "issueReset": "パスワード再設定リンクを作成",
+      "resetLinkLabel": "パスワード再設定リンク",
+      "resetNote": "リンクは一度だけ使え、短時間で期限切れになります。新しいパスワードが設定されると、すべての端末からログアウトされます。",
+      "resetUnavailable": "このアカウントは他の店舗でも利用されているため、ここではパスワードを再設定できません。本人からFORRESサポートにご連絡ください。",
+      "invitations": "招待履歴",
+      "roleChanged": "役割を{role}に変更しました。開いている画面は新しい役割で再接続されます。",
+      "disabledDone": "アクセスを無効化しました。開いていた画面はログアウトされました。",
+      "enabledDone": "アクセスを再有効化しました。再びログインできます。",
+      "branchAdded": "{branch}に追加しました。"
+    },
+    "confirm": {
+      "roleTitle": "役割を変更しますか？",
+      "roleBody": "{name}さんの{branch}での役割を{from}から{to}に変更しますか？新しい権限はすぐに適用されます。",
+      "disableTitle": "アクセスを無効化しますか？",
+      "disableBody": "{name}さんは{branch}からログアウトされ、ログインできなくなります。注文・会計・履歴は保持されます。",
+      "enableTitle": "アクセスを再有効化しますか？",
+      "enableBody": "{name}さんは再び{branch}にログインできるようになります。",
+      "reasonHint": "3文字以上。操作履歴に記録されます。"
+    },
+    "invitations": {
+      "revoke": "取り消す",
+      "reissue": "再発行",
+      "revokeConfirm": "{email}への招待を取り消しますか？リンクは使えなくなります。",
+      "expires": "有効期限 {at}",
+      "forres": "FORRESが管理"
+    },
+    "errors": {
+      "alreadyMember": "この方は既にこの店舗にアクセスできます。",
+      "already_member": "この方は既にこの店舗にアクセスできます。",
+      "invalidInvite": "メールアドレスと名前を確認してください。",
+      "staff_self_change": "自分のアクセス権は変更できません。",
+      "staff_owner_protected": "オーナーアカウントはFORRESが管理しています。",
+      "staff_role_not_allowed": "この役割は割り当てられません。",
+      "staff_reset_not_allowed": "このアカウントのパスワードはこの店舗では再設定できません。",
+      "membership_changed": "この方の役割は他の人によって変更されました。画面を更新しました。"
+    },
+    "pager": {
+      "label": "ページ",
+      "summary": "{page} / {pages} ページ（全{total}件）",
+      "prev": "前へ",
+      "next": "次へ"
+    }
+  },
+  "settings": {
+    "title": "設定",
+    "optional": "（任意）",
+    "saved": "保存しました。",
+    "conflict": "他の人が先に変更しました。最新の内容を読み込んだので、確認してから必要に応じて保存し直してください。",
+    "invalid": "入力内容に誤りがあります。内容を確認してください。",
+    "save": "保存",
+    "cancel": "キャンセル",
+    "managedByForres": "FORRESが管理しています。変更はFORRESにご連絡ください。",
+    "phoneHint": "数字・スペース・+ ( ) -（6〜30文字）",
+    "editingBranch": "設定中の店舗: {branch}",
+    "switchBranchHint": "店舗の設定はこの店舗だけに適用されます。別の店舗を設定するには、ログアウトしてその店舗でログインしてください。",
+    "viewOnly": "設定を閲覧できます。変更できるのはオーナーのみです。",
+    "sections": "設定項目",
+    "errors": {
+      "special_day_exists": "この日付には既に特別営業日が登録されています。編集してください。",
+      "tax_rate_exists": "同じ税率が既に登録されています。",
+      "tax_rate_protected": "標準税率と軽減税率は削除できません。",
+      "tax_rate_in_use": "この税率を使っているメニューがあります。先にメニューの税率を変更してください。",
+      "restaurantWide": "店舗全体の情報は、すべての拠点のオーナーのみ変更できます。"
+    },
+    "restaurant": {
+      "title": "店舗情報",
+      "description": "すべての拠点に共通の情報です。",
+      "restaurantWideOnly": "店舗全体の情報は、すべての拠点のオーナーのみ変更できます。",
+      "name": "店舗名",
+      "nameHint": "スタッフ画面と、設定した場合はレシートに表示されます。",
+      "legalName": "法人名・屋号",
+      "contactName": "担当者名",
+      "contactEmail": "連絡先メールアドレス",
+      "contactPhone": "連絡先電話番号",
+      "plan": "契約プラン・契約状況"
+    },
+    "plans": {
+      "basic": "ベーシック",
+      "standard": "スタンダード",
+      "premium": "プレミアム"
+    },
+    "subscriptionStatus": {
+      "trial": "トライアル",
+      "active": "契約中",
+      "past_due": "支払い遅延",
+      "suspended": "停止中",
+      "cancelled": "解約済み",
+      "expired": "期限切れ"
+    },
+    "branch": {
+      "title": "拠点情報",
+      "description": "{name}の情報です。",
+      "name": "拠点名",
+      "phone": "電話番号",
+      "address": "住所",
+      "timeZone": "タイムゾーン",
+      "timeZoneNote": "FORRESが管理しています（変更するとスケジュールや営業日がずれるため）。"
+    },
+    "hours": {
+      "title": "営業時間",
+      "description": "この店舗の毎週の営業時間と特別営業日です。",
+      "openNow": "現在営業中。",
+      "closedNow": "現在営業時間外。",
+      "todayClosed": "本日: 休業",
+      "todayPeriods": "本日: {periods}",
+      "special": "特別営業日",
+      "informational": "営業時間はスタッフ向けの表示です。注文受付、メニューの時間帯、ネット注文の受付時間は制限しません（それぞれ個別に設定します）。",
+      "closedDay": "定休日",
+      "overnightHint": "終了時刻が開始時刻以前の場合は翌日の時刻です（例: 17:00–01:00）。",
+      "start": "{label} {n}番目の開始時刻",
+      "end": "{label} {n}番目の終了時刻",
+      "nextDay": "翌日",
+      "removePeriod": "{label} {n}番目の時間帯を削除",
+      "remove": "削除",
+      "addPeriodFor": "{label}に時間帯を追加",
+      "addPeriod": "時間帯を追加",
+      "problems": {
+        "too_many_windows": "時間帯が多すぎます。",
+        "invalid_weekday": "曜日が正しくありません。",
+        "invalid_time": "時刻が正しくありません。",
+        "empty_window": "開始時刻と終了時刻を同じにすることはできません。",
+        "overlapping_windows": "時間帯が重なっています（深夜営業が翌日に続く場合を含みます）。",
+        "too_many_periods": "1日の時間帯は6つまでです。",
+        "special_day_without_hours": "終日休業を選ぶか、時間帯を1つ以上追加してください。"
+      }
+    },
+    "weekdays": {
+      "0": "日曜日",
+      "1": "月曜日",
+      "2": "火曜日",
+      "3": "水曜日",
+      "4": "木曜日",
+      "5": "金曜日",
+      "6": "土曜日"
+    },
+    "special": {
+      "title": "特別営業日・臨時休業",
+      "add": "特別営業日を追加",
+      "description": "祝日・臨時休業・特別営業時間は、その日付だけ毎週の営業時間の代わりに適用されます。",
+      "saved": "特別営業日を保存しました。",
+      "empty": "今後の特別営業日はありません。",
+      "closed": "休業",
+      "edit": "編集",
+      "delete": "削除",
+      "deleteConfirm": "{date}の特別営業日を削除しますか？",
+      "deleted": "特別営業日を削除しました。",
+      "editTitle": "特別営業日を編集",
+      "date": "日付",
+      "note": "メモ",
+      "kind": "種類",
+      "closedAllDay": "終日休業",
+      "specialHours": "特別営業時間"
+    },
+    "tax": {
+      "title": "税率設定",
+      "description": "この店舗の消費税率です。税率は正確な百分率で保存されます。",
+      "pricing": "メニュー価格",
+      "inclusive": "税込",
+      "exclusive": "税抜",
+      "pendingApproval": "FORRESが税理士に確認するまで固定されています。",
+      "rounding": "端数処理",
+      "roundingModes": {
+        "floor": "切り捨て",
+        "round": "四捨五入",
+        "ceil": "切り上げ"
+      },
+      "rates": "税率",
+      "kinds": {
+        "standard": "標準税率",
+        "reduced": "軽減税率",
+        "custom": "追加の税率"
+      },
+      "usedBy": "{count, plural, =0 {メニューでは未使用} other {#件のメニューで使用中}}",
+      "remove": "削除",
+      "removeConfirm": "{rate}%の税率を削除しますか？",
+      "removed": "税率を削除しました。",
+      "add": "税率を追加",
+      "added": "税率を追加しました。",
+      "newRate": "新しい税率（%）",
+      "invalidPercent": "0〜100の百分率を、小数点以下2桁までで入力してください。",
+      "historyNote": "注文とレシートには会計時の税率が記録されています。設定を変更しても過去の売上は変わりません。"
+    },
+    "receipt": {
+      "title": "レシート設定",
+      "description": "今後発行するレシートの上部・下部に表示する内容です。",
+      "header": "ヘッダーメッセージ",
+      "footer": "フッターメッセージ",
+      "lengthHint": "500文字まで。改行はそのまま表示されます。",
+      "print": "あわせて印字する項目",
+      "showRestaurantName": "店舗名（{name}）",
+      "showAddress": "拠点の住所",
+      "showPhone": "拠点の電話番号",
+      "missingBranchInfo": "先に拠点情報で住所・電話番号を入力してください。空欄の項目は印字されません。",
+      "futureOnly": "変更は保存後に発行するレシートに適用されます。発行済みのレシートは変更されません。",
+      "preview": "プレビュー"
+    },
+    "other": {
+      "title": "その他",
+      "description": "この店舗の運用設定です。",
+      "qrTitle": "テーブルQRからの注文を受け付ける",
+      "qrHelp": "オフにすると、お客様はテーブルのQRコードからメニューを見られますが注文はできません。",
+      "qrNotInPlan": "現在のプランにはQRオーダーが含まれていません。",
+      "on": "オン",
+      "off": "オフ",
+      "storefrontLink": "ロゴ・写真・紹介文: 店舗ページの設定",
+      "onlineHoursNote": "ネット注文の受付時間と配達の設定は「ネット注文」画面にあります。"
+    }
   },
   "places": {
     "search": "住所や場所を検索",

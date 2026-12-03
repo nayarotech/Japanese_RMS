@@ -368,6 +368,10 @@ export interface ReceiptDto {
   body: {
     brandName: string;
     locationName: string;
+    /** Present only on receipts issued with that display option on (Phase 3A); older receipts lack them. */
+    restaurantName?: string;
+    address?: string;
+    phone?: string;
     header: string | null;
     footer: string | null;
     timeZone: string;
@@ -765,4 +769,166 @@ export interface OnlineSettingsResponse {
   link: { token: string; issuedAt: string };
   features: { pickup: boolean; delivery: boolean };
   geocoderEnabled: boolean;
+}
+
+// ---------------------------------------------------------------- staff management (Phase 2C)
+
+/** Roles a restaurant assigns itself. Owner accounts are managed by FORRES (platform console). */
+export const MANAGEABLE_STAFF_ROLES = ["manager", "cashier", "waiter", "kitchen"] as const;
+export type ManageableStaffRole = (typeof MANAGEABLE_STAFF_ROLES)[number];
+
+export interface StaffBranchDto {
+  id: string;
+  name: string;
+}
+
+export interface StaffMembershipDto {
+  locationId: string;
+  locationName: string;
+  role: StaffRole;
+  status: "active" | "disabled";
+  disabledAt: string | null;
+  disabledReason: string | null;
+  createdAt: string;
+}
+
+export interface StaffMemberDto {
+  userId: string;
+  displayName: string;
+  email: string;
+  isSelf: boolean;
+  /** Owner at one of the caller's branches: shown, but managed by FORRES. */
+  isOwner: boolean;
+  memberships: StaffMembershipDto[];
+}
+
+export interface StaffMembersResponse {
+  members: StaffMemberDto[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export type StaffInvitationStatus = "pending" | "expired" | "accepted" | "revoked";
+
+export interface StaffInvitationDto {
+  id: string;
+  email: string;
+  displayName: string | null;
+  role: StaffRole;
+  locationId: string;
+  locationName: string;
+  status: StaffInvitationStatus;
+  issuedBy: "platform" | "staff";
+  expiresAt: string;
+  createdAt: string;
+  acceptedAt: string | null;
+  revokedAt: string | null;
+}
+
+export interface StaffInvitationsResponse {
+  invitations: StaffInvitationDto[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface StaffMemberDetailDto extends StaffMemberDto {
+  /** Whether this restaurant may issue a reset link (never says where else the person works). */
+  passwordReset: "allowed" | "self" | "owner" | "other_workplaces";
+  invitations: StaffInvitationDto[];
+}
+
+/** Returned once, by the request that created it. */
+export interface IssuedStaffInvitationDto {
+  invitationId: string;
+  email: string;
+  role: StaffRole;
+  expiresAt: string;
+  activationUrl: string | null;
+}
+
+/** Login: a person with several active branches chooses one (409 location_selection_required). */
+export interface LocationChoiceDto {
+  locationId: string;
+  locationName: string;
+  restaurantName: string;
+  role: StaffRole;
+}
+
+// ---------------------------------------------------------------- restaurant settings (Phase 3A)
+
+export interface OpeningPeriodDto {
+  /** "HH:MM". An end at or before the start means the next day. */
+  startTime: string;
+  endTime: string;
+}
+export interface WeeklyOpeningPeriodDto extends OpeningPeriodDto {
+  /** 0 = Sunday … 6 = Saturday: the day the period starts on. */
+  dayOfWeek: number;
+}
+export interface SpecialDayDto {
+  id: string;
+  /** Branch-local date "YYYY-MM-DD". */
+  date: string;
+  closed: boolean;
+  periods: OpeningPeriodDto[];
+  note: string | null;
+  version: number;
+}
+export interface TaxRateSettingDto {
+  id: string;
+  code: string;
+  kind: "standard" | "reduced" | "custom";
+  rateBp: number;
+  /** Menu items using this rate (dine-in or takeout). */
+  menuItems: number;
+  removable: boolean;
+}
+
+export interface RestaurantSettingsResponse {
+  permissions: { canManage: boolean; canManageRestaurant: boolean };
+  restaurant: {
+    name: string;
+    legalName: string | null;
+    contactName: string | null;
+    contactEmail: string | null;
+    contactPhone: string | null;
+    status: string;
+    version: number;
+  };
+  subscription: { planCode: string | null; status: string | null };
+  branch: {
+    id: string;
+    name: string;
+    address: string | null;
+    phone: string | null;
+    timeZone: string;
+    version: number;
+  };
+  preferences: { qrOrderingEnabled: boolean; qrOrderingEntitled: boolean; version: number };
+  hours: {
+    weekly: WeeklyOpeningPeriodDto[];
+    version: number;
+    specialDays: SpecialDayDto[];
+    today: string;
+    status: {
+      open: boolean;
+      today: {
+        date: string;
+        source: "weekly" | "special";
+        closed: boolean;
+        periods: OpeningPeriodDto[];
+      };
+    };
+  };
+  tax: { pricesIncludeTax: boolean; rounding: string; rates: TaxRateSettingDto[] };
+  receipt: {
+    header: string | null;
+    footer: string | null;
+    showRestaurantName: boolean;
+    showAddress: boolean;
+    showPhone: boolean;
+    version: number;
+  };
 }

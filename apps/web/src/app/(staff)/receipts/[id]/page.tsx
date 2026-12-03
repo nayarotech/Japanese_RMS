@@ -48,7 +48,10 @@ export default function ReceiptPage() {
         className="w-[320px] bg-white p-5 font-mono text-[13px] leading-relaxed text-black"
         aria-label={t("receipt.title")}
       >
+        {b.restaurantName && <p className="text-center">{b.restaurantName}</p>}
         <h1 className="text-center text-[16px] font-bold">{b.locationName}</h1>
+        {b.address && <p className="text-center text-[12px]">{b.address}</p>}
+        {b.phone && <p className="text-center text-[12px]">TEL {b.phone}</p>}
         {b.header && <p className="text-center whitespace-pre-line">{b.header}</p>}
         <p className="mt-2 text-center">{t("receipt.title")}</p>
         <div className="mt-2 flex justify-between">

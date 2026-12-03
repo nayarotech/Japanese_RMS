@@ -33,7 +33,10 @@
     "main": "Main menu",
     "online": "Online",
     "storefront": "Storefront",
-    "menus": "Menus & Times"
+    "menus": "Menus & Times",
+    "staff": "Staff",
+    "branch": "Current branch: {name}",
+    "settings": "Settings"
   },
   "auth": {
     "title": "Staff sign in",
@@ -42,7 +45,9 @@
     "submit": "Sign in",
     "invalid": "Email or password is incorrect.",
     "rateLimited": "Too many attempts. Please wait a few minutes and try again.",
-    "noAccess": "Your account has no access to this store."
+    "noAccess": "Your account has no access to this store.",
+    "chooseBranch": "Choose a branch",
+    "chooseBranchIntro": "Your account works at more than one branch. Choose where to sign in. To switch later, sign out and sign in again."
   },
   "tables": {
     "title": "Table map",
@@ -884,6 +889,296 @@
     "submit": "Save new password",
     "done": "Your password has been changed and all devices have been signed out. Please sign in again.",
     "toLogin": "Go to sign in"
+  },
+  "staffRoles": {
+    "owner": "Owner",
+    "manager": "Manager",
+    "cashier": "Cashier",
+    "waiter": "Floor staff",
+    "kitchen": "Kitchen"
+  },
+  "staffAdmin": {
+    "title": "Staff management",
+    "tabs": {
+      "members": "Staff",
+      "invitations": "Invitations"
+    },
+    "you": "(you)",
+    "open": "Details",
+    "openNamed": "Details for {name}",
+    "done": "Done",
+    "fields": {
+      "email": "Email",
+      "displayName": "Name",
+      "displayNameOptional": "Name (optional)",
+      "role": "Role",
+      "branch": "Branch",
+      "reason": "Reason"
+    },
+    "filters": {
+      "search": "Search name or email",
+      "role": "Role",
+      "status": "Status",
+      "branch": "Branch",
+      "allRoles": "All roles",
+      "allStatuses": "All statuses",
+      "allBranches": "All branches",
+      "apply": "Search"
+    },
+    "status": {
+      "active": "Active",
+      "disabled": "Disabled"
+    },
+    "invitationStatus": {
+      "pending": "Waiting",
+      "expired": "Expired",
+      "accepted": "Accepted",
+      "revoked": "Revoked"
+    },
+    "empty": {
+      "members": "No staff yet. Invite your first employee.",
+      "filtered": "No staff match these filters.",
+      "invitations": "No invitations."
+    },
+    "invite": {
+      "open": "Invite staff",
+      "title": "Invite staff",
+      "next": "Review",
+      "review": "Check the invitation",
+      "reviewNote": "A one-time activation link is created. Send it to this person yourself; it is shown only once.",
+      "send": "Create invitation",
+      "roleHint": "Owner accounts are managed by FORRES and cannot be created here.",
+      "managerWarning": "Managers can use every function except staff management, including menus, tables and online-order settings.",
+      "issued": "Invitation created for {email} ({role}).",
+      "linkLabel": "Activation link",
+      "linkLabelFor": "New activation link for {email}"
+    },
+    "link": {
+      "copy": "Copy",
+      "copied": "Copied",
+      "copyFailed": "Copy failed. Select the link and copy it manually.",
+      "onceOnly": "This link is shown only once and cannot be shown again after you leave. Valid until {at}.",
+      "deliveryNote": "Send the link to the employee through your usual channel (email delivery is not available yet). Anyone with the link can activate the account, so send it only to that person."
+    },
+    "member": {
+      "title": "Staff member",
+      "branches": "Branches and roles",
+      "selfNote": "This is your own account. You cannot change your own role or access.",
+      "ownerNote": "Owner accounts are managed by FORRES. Contact FORRES to change them.",
+      "changeRole": "Change role",
+      "disable": "Disable",
+      "enable": "Re-enable",
+      "disabledSince": "Disabled {at}. Reason: {reason}",
+      "addBranch": "Add another branch",
+      "assign": "Add",
+      "passwordReset": "Password",
+      "issueReset": "Create password-reset link",
+      "resetLinkLabel": "Password-reset link",
+      "resetNote": "The link works once and expires soon. When the employee sets a new password, they are signed out everywhere.",
+      "resetUnavailable": "This account's password cannot be reset here (the person also works elsewhere). The employee can contact FORRES support.",
+      "invitations": "Invitations",
+      "roleChanged": "Role changed to {role}. Their open screens reconnect with the new role.",
+      "disabledDone": "Access disabled. Their open screens were signed out.",
+      "enabledDone": "Access re-enabled. They can sign in again.",
+      "branchAdded": "Added to {branch}."
+    },
+    "confirm": {
+      "roleTitle": "Change role?",
+      "roleBody": "Change {name}'s role at {branch} from {from} to {to}? The new permissions apply immediately.",
+      "disableTitle": "Disable access?",
+      "disableBody": "{name} will be signed out at {branch} and cannot sign in there. Orders, payments and history are kept.",
+      "enableTitle": "Re-enable access?",
+      "enableBody": "{name} will be able to sign in at {branch} again.",
+      "reasonHint": "At least 3 characters. Recorded in the audit history."
+    },
+    "invitations": {
+      "revoke": "Revoke",
+      "reissue": "Reissue",
+      "revokeConfirm": "Revoke the invitation for {email}? Its link stops working.",
+      "expires": "valid until {at}",
+      "forres": "Managed by FORRES"
+    },
+    "errors": {
+      "alreadyMember": "This person already has access to this branch.",
+      "already_member": "This person already has access to this branch.",
+      "invalidInvite": "Check the email address and name.",
+      "staff_self_change": "You cannot change your own access.",
+      "staff_owner_protected": "Owner accounts are managed by FORRES.",
+      "staff_role_not_allowed": "You cannot assign this role.",
+      "staff_reset_not_allowed": "This account's password cannot be reset by this restaurant.",
+      "membership_changed": "This person's role was changed by someone else. The screen has been refreshed."
+    },
+    "pager": {
+      "label": "Pages",
+      "summary": "Page {page} of {pages} ({total} total)",
+      "prev": "Previous",
+      "next": "Next"
+    }
+  },
+  "settings": {
+    "title": "Settings",
+    "optional": "(optional)",
+    "saved": "Saved.",
+    "conflict": "Someone else changed these settings first. The latest values have been loaded; please check them and save again if needed.",
+    "invalid": "Some values are not valid. Please check the highlighted fields.",
+    "save": "Save",
+    "cancel": "Cancel",
+    "managedByForres": "Managed by FORRES. Contact FORRES to change it.",
+    "phoneHint": "Digits, spaces, + ( ) - (6–30 characters).",
+    "editingBranch": "Settings for: {branch}",
+    "switchBranchHint": "Branch settings apply to this branch only. To configure another branch, sign out and sign in to it.",
+    "viewOnly": "You can view these settings. Only the owner can change them.",
+    "sections": "Settings sections",
+    "errors": {
+      "special_day_exists": "This date already has special hours. Edit it instead.",
+      "tax_rate_exists": "A tax rate with this percentage already exists.",
+      "tax_rate_protected": "The standard and reduced rates cannot be removed.",
+      "tax_rate_in_use": "Menu items still use this rate. Change those items first.",
+      "restaurantWide": "Only an owner of every branch can change restaurant-wide information."
+    },
+    "restaurant": {
+      "title": "Restaurant information",
+      "description": "Shared by all branches of the restaurant.",
+      "restaurantWideOnly": "Restaurant-wide information can be changed only by an owner of every branch.",
+      "name": "Restaurant name",
+      "nameHint": "Shown to staff and, if enabled, on receipts.",
+      "legalName": "Legal name / trade name",
+      "contactName": "Contact person",
+      "contactEmail": "Contact email",
+      "contactPhone": "Contact phone",
+      "plan": "Plan and contract status"
+    },
+    "plans": {
+      "basic": "Basic",
+      "standard": "Standard",
+      "premium": "Premium"
+    },
+    "subscriptionStatus": {
+      "trial": "Trial",
+      "active": "Active",
+      "past_due": "Payment overdue",
+      "suspended": "Suspended",
+      "cancelled": "Cancelled",
+      "expired": "Expired"
+    },
+    "branch": {
+      "title": "Branch information",
+      "description": "Details of {name}.",
+      "name": "Branch name",
+      "phone": "Phone",
+      "address": "Address",
+      "timeZone": "Time zone",
+      "timeZoneNote": "Managed by FORRES: changing it would move schedules and business days."
+    },
+    "hours": {
+      "title": "Opening hours",
+      "description": "Weekly opening periods and special days of this branch.",
+      "openNow": "Open now.",
+      "closedNow": "Closed now.",
+      "todayClosed": "Today: closed.",
+      "todayPeriods": "Today: {periods}",
+      "special": "special day",
+      "informational": "Opening hours are shown to staff. They do not restrict orders, menu times or online ordering hours (those have their own settings).",
+      "closedDay": "Closed",
+      "overnightHint": "An end time at or before the start time means the next day (e.g. 17:00–01:00).",
+      "start": "{label} period {n} start",
+      "end": "{label} period {n} end",
+      "nextDay": "next day",
+      "removePeriod": "Remove {label} period {n}",
+      "remove": "Remove",
+      "addPeriodFor": "Add a period on {label}",
+      "addPeriod": "Add period",
+      "problems": {
+        "too_many_windows": "Too many periods.",
+        "invalid_weekday": "Invalid day.",
+        "invalid_time": "Invalid time.",
+        "empty_window": "A period's start and end cannot be the same.",
+        "overlapping_windows": "Periods overlap (including a late-night period running into the next day).",
+        "too_many_periods": "At most 6 periods per day.",
+        "special_day_without_hours": "Choose closed all day, or add at least one period."
+      }
+    },
+    "weekdays": {
+      "0": "Sunday",
+      "1": "Monday",
+      "2": "Tuesday",
+      "3": "Wednesday",
+      "4": "Thursday",
+      "5": "Friday",
+      "6": "Saturday"
+    },
+    "special": {
+      "title": "Special days",
+      "add": "Add special day",
+      "description": "Holidays, temporary closures and special opening hours replace the weekly hours for that date only.",
+      "saved": "Special day saved.",
+      "empty": "No upcoming special days.",
+      "closed": "Closed",
+      "edit": "Edit",
+      "delete": "Delete",
+      "deleteConfirm": "Delete the special day on {date}?",
+      "deleted": "Special day deleted.",
+      "editTitle": "Edit special day",
+      "date": "Date",
+      "note": "Note",
+      "kind": "Type",
+      "closedAllDay": "Closed all day",
+      "specialHours": "Special hours"
+    },
+    "tax": {
+      "title": "Tax settings",
+      "description": "Consumption-tax rates of this branch. Rates are stored as exact percentages.",
+      "pricing": "Menu prices",
+      "inclusive": "Tax included",
+      "exclusive": "Tax excluded",
+      "pendingApproval": "Fixed until FORRES confirms it with a tax professional.",
+      "rounding": "Tax rounding",
+      "roundingModes": {
+        "floor": "Round down",
+        "round": "Round half up",
+        "ceil": "Round up"
+      },
+      "rates": "Tax rates",
+      "kinds": {
+        "standard": "Standard rate",
+        "reduced": "Reduced rate",
+        "custom": "Additional rate"
+      },
+      "usedBy": "{count, plural, =0 {not used by menu items} one {used by # menu item} other {used by # menu items}}",
+      "remove": "Remove",
+      "removeConfirm": "Remove the {rate}% rate?",
+      "removed": "Rate removed.",
+      "add": "Add rate",
+      "added": "Rate added.",
+      "newRate": "New rate (%)",
+      "invalidPercent": "Enter a percentage from 0 to 100 with at most two decimals.",
+      "historyNote": "Orders and receipts keep the rate they were charged at. Changing settings never alters past sales."
+    },
+    "receipt": {
+      "title": "Receipt settings",
+      "description": "What receipts issued from now on show above and below the items.",
+      "header": "Header message",
+      "footer": "Footer message",
+      "lengthHint": "Up to 500 characters. Line breaks are kept.",
+      "print": "Also print",
+      "showRestaurantName": "Restaurant name ({name})",
+      "showAddress": "Branch address",
+      "showPhone": "Branch phone",
+      "missingBranchInfo": "Enter the address or phone in Branch information first; empty values are not printed.",
+      "futureOnly": "Changes apply to receipts issued after saving. Receipts already issued never change.",
+      "preview": "Preview"
+    },
+    "other": {
+      "title": "Other settings",
+      "description": "Operational preferences of this branch.",
+      "qrTitle": "Accept QR orders from tables",
+      "qrHelp": "When off, guests can still view the menu from the table QR code but cannot order.",
+      "qrNotInPlan": "QR ordering is not included in the current plan.",
+      "on": "On",
+      "off": "Off",
+      "storefrontLink": "Logo, photos and description: Storefront settings",
+      "onlineHoursNote": "Online ordering hours and delivery settings are on the Online screen."
+    }
   },
   "places": {
     "search": "Search an address or place (e.g. Urlabari)",

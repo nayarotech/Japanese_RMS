@@ -80,9 +80,14 @@ export async function checkoutCash(
     .returning(["id", "created_at"])
     .executeTakeFirstOrThrow();
 
-  const [location, brand] = await Promise.all([
+  const [location, brand, tenant] = await Promise.all([
     getLocationSettings(tx, ctx.locationId),
     getTenantBrand(tx, ctx.tenantId),
+    tx
+      .selectFrom("tenants")
+      .select("name")
+      .where("id", "=", ctx.tenantId)
+      .executeTakeFirstOrThrow(),
   ]);
   const receiptNo = await nextCounter(tx, ctx.tenantId, ctx.locationId, "receipt");
   const receipt = await tx
@@ -97,6 +102,11 @@ export async function checkoutCash(
       body: {
         brandName: brand.displayName,
         locationName: location.name,
+        // Display fields chosen in Settings at the moment of issue (absent = not printed). Copied into the
+        // snapshot, so a later settings change never alters an issued receipt.
+        ...(location.receiptShowRestaurantName ? { restaurantName: tenant.name } : {}),
+        ...(location.receiptShowAddress && location.address ? { address: location.address } : {}),
+        ...(location.receiptShowPhone && location.phone ? { phone: location.phone } : {}),
         header: location.receiptHeader,
         footer: location.receiptFooter,
         timeZone: location.timeZone,

@@ -17,11 +17,10 @@ import { z } from "zod";
 import { serverNow } from "../../../app/deps.js";
 import { AppError, Errors } from "../../../shared/errors/app-error.js";
 import type { PlatformContext } from "../../../shared/types/access-context.js";
-import { linkTokenHash, newLinkToken } from "../security/secrets.js";
+import { createPasswordResetLink } from "../../identity/application/links.js";
 import { recordPlatformAudit } from "./audit.js";
 import { platformServices, requireRecentReauth, type PlatformDeps } from "./auth.js";
 import { requirePlatformPermission } from "./guards.js";
-import { passwordResetUrl } from "./invitations.js";
 
 export const SuspendInput = z.strictObject({
   reason: z.string().trim().min(3).max(500),
@@ -165,35 +164,19 @@ export async function issueOwnerPasswordResetLink(
     // Platform-issued resets are for restaurant owners only; staff resets belong to the owner (later phase).
     if (!ownership)
       throw Errors.unprocessable("not_an_owner", "Only restaurant owners can be reset by FORRES");
-    await tx
-      .updateTable("password_reset_tokens")
-      .set({ revoked_at: now })
-      .where("user_id", "=", userId)
-      .where("used_at", "is", null)
-      .where("revoked_at", "is", null)
-      .execute();
-    const token = newLinkToken();
-    const expiresAt = new Date(now.getTime() + deps.config.PASSWORD_RESET_TTL_MINUTES * 60_000);
-    const row = await tx
-      .insertInto("password_reset_tokens")
-      .values({
-        token_hash: linkTokenHash(token),
-        user_id: userId,
-        tenant_id: ownership.tenant_id,
-        issued_by_kind: "platform",
-        issued_by_id: ctx.operatorId,
-        expires_at: expiresAt,
-      })
-      .returning("id")
-      .executeTakeFirstOrThrow();
+    const link = await createPasswordResetLink(tx, deps.config, now, {
+      userId,
+      tenantId: ownership.tenant_id,
+      issuedBy: { kind: "platform", id: ctx.operatorId },
+    });
     await recordPlatformAudit(tx, ctx, {
       action: "platform.password_reset.issued",
       targetType: "user",
       targetId: userId,
       tenantId: ownership.tenant_id,
       locationId: ownership.location_id,
-      after: { resetTokenId: row.id, expiresAt: expiresAt.toISOString() },
+      after: { resetTokenId: link.resetTokenId, expiresAt: link.expiresAt },
     });
-    return { resetUrl: passwordResetUrl(deps.config, token), expiresAt: expiresAt.toISOString() };
+    return { resetUrl: link.resetUrl, expiresAt: link.expiresAt };
   });
 }

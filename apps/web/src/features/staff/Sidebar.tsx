@@ -34,6 +34,8 @@ const ITEMS: readonly {
     permission: "storefront.manage",
   },
   { href: "/admin/tables", icon: "table-qr", label: "tableQr", permission: "tables.manage" },
+  { href: "/admin/staff", icon: "staff", label: "staff", permission: "staff.manage" },
+  { href: "/admin/settings", icon: "settings", label: "settings", permission: "settings.view" },
 ];
 
 export function Sidebar() {
@@ -43,7 +45,7 @@ export function Sidebar() {
   return (
     <nav
       aria-label={t("main")}
-      className="no-print flex w-[88px] shrink-0 flex-col items-center bg-ink py-4"
+      className="no-print flex w-[88px] shrink-0 flex-col items-center overflow-y-auto bg-ink py-4"
     >
       <div
         className="mb-5 flex size-12 items-center justify-center rounded-[12px] bg-brand text-[20px] font-bold text-white"
@@ -51,6 +53,14 @@ export function Sidebar() {
       >
         {me.brand.shortMark}
       </div>
+      {/* The session is bound to ONE branch: always show which (switching = sign out, choose at sign in). */}
+      <p
+        className="-mt-3 mb-4 line-clamp-2 w-20 text-center text-[10px] leading-tight text-nav-muted"
+        title={t("branch", { name: me.location.name })}
+        data-testid="current-branch"
+      >
+        {me.location.name}
+      </p>
       <ul className="flex w-full flex-col items-center gap-1.5">
         {ITEMS.filter((i) => can(i.permission) && (!i.feature || hasFeature(i.feature))).map(
           (i) => {

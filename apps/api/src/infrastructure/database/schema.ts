@@ -102,6 +102,46 @@ export interface LocationsTable {
   created_at: Generated<Date>;
   address: ColumnType<string | null, string | null | undefined, string | null>;
   phone: ColumnType<string | null, string | null | undefined, string | null>;
+  /** Restaurant settings (2026120401): optimistic-concurrency counters per settings section. */
+  version: Generated<number>;
+  hours_version: Generated<number>;
+  receipt_version: Generated<number>;
+  /** What receipts issued FROM NOW ON print in addition to the branch name (issued receipts never change). */
+  receipt_show_restaurant_name: Generated<boolean>;
+  receipt_show_address: Generated<boolean>;
+  receipt_show_phone: Generated<boolean>;
+  settings_updated_at: NullableTimestamp;
+  settings_updated_by: ColumnType<string | null, string | null | undefined, string | null>;
+}
+/** Weekly opening periods of a branch (2026120401). Not menu availability, not online-ordering hours. */
+export interface LocationOperatingHoursTable {
+  id: Generated<string>;
+  tenant_id: string;
+  location_id: string;
+  day_of_week: number;
+  start_time: string;
+  end_time: string;
+}
+export interface LocationSpecialDaysTable {
+  id: Generated<string>;
+  tenant_id: string;
+  location_id: string;
+  /** Local calendar date "YYYY-MM-DD". Always SELECT it as text (`to_char`): pg would parse DATE into a JS Date. */
+  service_date: ColumnType<string, string, string>;
+  is_closed: boolean;
+  note: ColumnType<string | null, string | null | undefined, string | null>;
+  version: Generated<number>;
+  created_by: ColumnType<string | null, string | null | undefined, string | null>;
+  updated_by: ColumnType<string | null, string | null | undefined, string | null>;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+export interface LocationSpecialDayHoursTable {
+  id: Generated<string>;
+  tenant_id: string;
+  special_day_id: string;
+  start_time: string;
+  end_time: string;
 }
 export interface TaxRatesTable {
   id: Generated<string>;
@@ -740,6 +780,9 @@ export interface Database {
   entitlement_overrides: EntitlementOverridesTable;
   online_ordering_settings: OnlineOrderingSettingsTable;
   online_ordering_hours: OnlineOrderingHoursTable;
+  location_operating_hours: LocationOperatingHoursTable;
+  location_special_days: LocationSpecialDaysTable;
+  location_special_day_hours: LocationSpecialDayHoursTable;
   delivery_fee_tiers: DeliveryFeeTiersTable;
   online_store_links: OnlineStoreLinksTable;
   online_orders: OnlineOrdersTable;

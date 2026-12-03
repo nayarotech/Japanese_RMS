@@ -10,6 +10,13 @@ export function newQrToken(): string {
   return randomBytes(16).toString("base64url");
 }
 
+/** 256-bit one-time link token (invitation, password reset, operator setup): base64url, 43 chars. */
+export function newLinkToken(): string {
+  return randomBytes(32).toString("base64url");
+}
+
+export const LINK_TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
+
 export function sha256(value: string): Buffer {
   return createHash("sha256").update(value).digest();
 }

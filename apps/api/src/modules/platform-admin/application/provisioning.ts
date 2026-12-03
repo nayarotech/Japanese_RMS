@@ -242,7 +242,7 @@ async function inviteOwner(
     email: owner.email,
     role: "owner",
     displayName: owner.displayName ?? null,
-    issuedById: ctx.operatorId,
+    issuedBy: { kind: "platform", id: ctx.operatorId },
   });
   await recordPlatformAudit(tx, ctx, {
     action: "platform.invitation.issued",

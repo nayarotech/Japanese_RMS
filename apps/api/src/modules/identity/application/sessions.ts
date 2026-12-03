@@ -78,11 +78,15 @@ export async function login(deps: AppDeps, input: LoginInput): Promise<LoginResu
       .where("status", "=", "active")
       .execute(),
   );
+  // A person who works at several branches (or restaurants) CHOOSES one: the server never picks a branch for them.
+  // The choices are listed only after the password was verified, and only the person's own active memberships.
+  if (!input.locationId && memberships.length > 1)
+    throw new AppError(409, "location_selection_required", "Choose a branch", {
+      locations: await describeMemberships(deps, memberships),
+    });
   const membership = input.locationId
     ? memberships.find((m) => m.location_id === input.locationId)
-    : memberships.length === 1
-      ? memberships[0]
-      : memberships.sort((a, b) => a.location_id.localeCompare(b.location_id))[0];
+    : memberships[0];
   if (!membership) throw new AppError(403, "no_location_access", "No access to this location");
 
   const token = newSessionToken();
@@ -136,6 +140,50 @@ export async function login(deps: AppDeps, input: LoginInput): Promise<LoginResu
     },
   );
   return { token, context, absoluteExpiresAt };
+}
+
+export interface LocationChoice {
+  locationId: string;
+  locationName: string;
+  restaurantName: string;
+  role: StaffRole;
+}
+
+/** Branch + restaurant names of a user's own memberships (each read inside that restaurant's tenant context). */
+async function describeMemberships(
+  deps: AppDeps,
+  memberships: { tenant_id: string; location_id: string; role: StaffRole }[],
+): Promise<LocationChoice[]> {
+  const choices: LocationChoice[] = [];
+  for (const tenantId of [...new Set(memberships.map((m) => m.tenant_id))]) {
+    const rows = await withTenantTransaction(deps.db, { tenantId }, (tx) =>
+      tx
+        .selectFrom("locations as l")
+        .innerJoin("tenants as t", "t.id", "l.tenant_id")
+        .select(["l.id", "l.name", "t.name as restaurantName"])
+        .where(
+          "l.id",
+          "in",
+          memberships.filter((m) => m.tenant_id === tenantId).map((m) => m.location_id),
+        )
+        .execute(),
+    );
+    for (const r of rows) {
+      const role = memberships.find((m) => m.location_id === r.id)?.role;
+      if (role)
+        choices.push({
+          locationId: r.id,
+          locationName: r.name,
+          restaurantName: r.restaurantName,
+          role,
+        });
+    }
+  }
+  return choices.sort(
+    (a, b) =>
+      a.restaurantName.localeCompare(b.restaurantName, "ja") ||
+      a.locationName.localeCompare(b.locationName, "ja"),
+  );
 }
 
 /** Resolves a session cookie into a StaffContext, or null if missing/expired/revoked. */

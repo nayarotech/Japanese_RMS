@@ -24,6 +24,12 @@ const CSP = [
 ].join("; ");
 
 const config: NextConfig = {
+  // Isolated build directory for the browser E2E stack (e2e/), so it never collides with a running `next dev` of
+  // this app. Unset = the default ".next". As in apps/web, that build skips Next's own type check (a running dev
+  // server rewrites next-env.d.ts concurrently); `pnpm typecheck` remains the authoritative type check.
+  ...(process.env["NEXT_DIST_DIR"]
+    ? { distDir: process.env["NEXT_DIST_DIR"], typescript: { ignoreBuildErrors: true } }
+    : {}),
   output: "standalone",
   outputFileTracingRoot: fileURLToPath(new URL("../../", import.meta.url)),
   poweredByHeader: false,

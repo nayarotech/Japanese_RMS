@@ -1,5 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
-import { ADMIN_URL, API_URL, RMS_URL, apiEnv } from "./e2e/env";
+import { ADMIN_PORT, ADMIN_URL, API_URL, RMS_URL, apiEnv } from "./e2e/env";
 
 const base = apiEnv();
 
@@ -47,14 +47,16 @@ export default defineConfig({
       timeout: 300_000,
     },
     {
-      command: "sh -c 'next build && next start --port 3100'",
+      // Own port and build directory: a running `next dev` of this app (port 3100, .next) is never disturbed.
+      command: `sh -c 'next build && next start --port ${String(ADMIN_PORT)}'`,
       // Node cannot resolve admin.localhost on every OS; the readiness probe uses localhost.
-      url: "http://localhost:3100/login",
+      url: `http://localhost:${String(ADMIN_PORT)}/login`,
       env: {
         ...base,
         NODE_ENV: "production",
+        NEXT_DIST_DIR: ".next-e2e",
         PLATFORM_API_INTERNAL_URL: API_URL,
-        PLATFORM_PUBLIC_HOST: "admin.localhost:3100",
+        PLATFORM_PUBLIC_HOST: `admin.localhost:${String(ADMIN_PORT)}`,
       },
       reuseExistingServer: false,
       timeout: 300_000,

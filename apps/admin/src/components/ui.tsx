@@ -350,7 +350,10 @@ export function OneTimeSecret({
   note?: string | undefined;
 }) {
   const t = useTranslations("secret");
-  const [copied, setCopied] = useState(false);
+  // Remember WHICH value was copied: when a reissue swaps in a new link, the button must not keep saying
+  // "Copied" while the clipboard still holds the old (now revoked) link.
+  const [copiedValue, setCopiedValue] = useState<string | null>(null);
+  const copied = copiedValue === value;
   const id = useId();
   return (
     <div
@@ -375,7 +378,7 @@ export function OneTimeSecret({
           size="md"
           onClick={() => {
             void navigator.clipboard.writeText(value).then(() => {
-              setCopied(true);
+              setCopiedValue(value);
             });
           }}
         >
