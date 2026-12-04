@@ -305,7 +305,7 @@ export interface MenuItemImagesTable {
   deleted_at: NullableTimestamp;
   cleanup_attempts: Generated<number>;
 }
-export type MenuTypeLabel = "lunch" | "dinner" | "all_day" | "custom";
+export type MenuTypeLabel = "breakfast" | "lunch" | "dinner" | "all_day" | "custom";
 export type MenuAvailabilityMode = "operating_hours" | "scheduled";
 export interface MenusTable {
   id: Generated<string>;
@@ -343,6 +343,8 @@ export interface MenuItemAssignmentsTable {
   menu_id: string;
   menu_item_id: string;
   display_order: Generated<number>;
+  /** Price on this menu; null = the item's normal price. */
+  price_yen: number | null;
   created_at: Generated<Date>;
 }
 export interface StorefrontProfilesTable {

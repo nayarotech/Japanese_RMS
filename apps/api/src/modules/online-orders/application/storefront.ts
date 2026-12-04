@@ -88,7 +88,9 @@ async function loadStore(
   return { ...ref, location, brand, settings, hours, tiers, features: ent.features, tenantActive };
 }
 
-function availability(store: StoreContext, geocoderEnabled: boolean, now: Date) {
+// `_geocoderEnabled` no longer gates delivery: customers place a map pin, which needs no geocoder (verifyAddress).
+// A structured address without a pin still needs one and is refused there when it is disabled.
+function availability(store: StoreContext, _geocoderEnabled: boolean, now: Date) {
   const s = store.settings;
   const active = store.tenantActive && store.features.has("online_ordering") && s.enabled;
   const pickup =
@@ -98,7 +100,6 @@ function availability(store: StoreContext, geocoderEnabled: boolean, now: Date) 
     store.features.has("delivery_management") &&
     s.deliveryEnabled &&
     s.payAtHandoverEnabled &&
-    geocoderEnabled &&
     s.storeLocation !== null &&
     store.tiers.length > 0;
   const openNow = isOpenAt(store.hours, now, store.location.timeZone);
@@ -293,6 +294,8 @@ export async function getStorefront(
             prepMinutes: store.settings.deliveryPrepMinutes,
             radiusM: deliveryRadiusM(store.tiers),
             tiers: store.tiers,
+            // Centre of the delivery area (the store's public location), so the customer's map can show the area.
+            center: store.settings.storeLocation,
             distanceBasis: "straight_line" as const,
             paymentMethod: "cash_on_delivery" as OnlinePaymentMethod,
           }

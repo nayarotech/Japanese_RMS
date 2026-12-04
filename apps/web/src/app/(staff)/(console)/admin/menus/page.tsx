@@ -28,16 +28,17 @@ import { Badge, Banner, Button, ConfirmButton, Spinner } from "../../../../../co
 import { menuName, whenLabel } from "../../../../../features/menus/availability";
 import { useStaff } from "../../../../../features/staff/StaffProvider";
 import { ApiError, errorKey, staffApi } from "../../../../../lib/api";
-import { pickName } from "../../../../../lib/format";
+import { formatYen, pickName } from "../../../../../lib/format";
 
 type T = ReturnType<typeof useTranslations>;
 type Window = Omit<MenuScheduleWindowDto, "isOvernight">;
 interface Draft extends MenuInputDto {
   id: string | null;
   version: number;
+  itemPrices: Record<string, number | null>;
 }
 
-const TYPES: MenuTypeLabel[] = ["lunch", "dinner", "all_day", "custom"];
+const TYPES: MenuTypeLabel[] = ["breakfast", "lunch", "dinner", "all_day", "custom"];
 /** Monday first, as Japanese restaurant schedules are usually read. 0 = Sunday. */
 const WEEK = [1, 2, 3, 4, 5, 6, 0];
 const WEEKDAYS = [1, 2, 3, 4, 5];
@@ -67,6 +68,7 @@ function toDraft(m: MenuDto): Draft {
       isActive,
     })),
     itemIds: [...m.itemIds],
+    itemPrices: { ...m.itemPrices },
   };
 }
 
@@ -84,6 +86,7 @@ function newDraft(order: number): Draft {
     displayOrder: order,
     schedules: [],
     itemIds: [],
+    itemPrices: {},
   };
 }
 
@@ -188,7 +191,7 @@ export default function MenusAdminPage() {
   );
 
   return (
-    <>
+    <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader title={t("menuSchedule.title")}>
         <Button
           variant="dark"
@@ -204,7 +207,7 @@ export default function MenusAdminPage() {
         <LangToggle />
       </PageHeader>
       <section className="min-h-0 flex-1 overflow-y-auto bg-canvas p-4 sm:p-6">
-        <div className="mx-auto max-w-5xl space-y-5">
+        <div className="w-full space-y-5">
           {error && <Banner>{error}</Banner>}
           {saved && <Banner tone="ok">{saved}</Banner>}
           {!data || !catalog ? (
@@ -252,7 +255,7 @@ export default function MenusAdminPage() {
           }}
         />
       )}
-    </>
+    </div>
   );
 }
 
@@ -341,6 +344,11 @@ function MenuList({ menus, onEdit }: { menus: MenuDto[]; onEdit: (m: MenuDto) =>
                 {!m.isActive && <Badge tone="dark">{t("menuSchedule.inactive")}</Badge>}
               </p>
               <p className="mt-1 text-[13px] text-ink-2">{scheduleSummary(t, m)}</p>
+              {Object.keys(m.itemPrices).length > 0 && (
+                <p className="mt-0.5 text-[12px] font-semibold text-brand-dark">
+                  {t("menuSchedule.specialPrices", { count: Object.keys(m.itemPrices).length })}
+                </p>
+              )}
             </div>
             <span className="w-24 text-right text-[13px] text-muted tabular-nums">
               {t("menuSchedule.itemCount", { count: m.itemIds.length })}
@@ -506,6 +514,8 @@ function MenuEditor({
       displayOrder: draft.displayOrder,
       schedules: draft.availabilityMode === "scheduled" ? draft.schedules : [],
       itemIds: draft.itemIds,
+      // Only prices of items still on the menu; blank = normal price.
+      itemPrices: Object.fromEntries(draft.itemIds.map((id) => [id, draft.itemPrices[id] ?? null])),
     };
     try {
       if (draft.id) {
@@ -687,7 +697,9 @@ function MenuEditor({
           <ItemAssignment
             catalog={catalog}
             itemIds={draft.itemIds}
+            prices={draft.itemPrices}
             onChange={(itemIds) => set({ itemIds })}
+            onPriceChange={(id, price) => set({ itemPrices: { ...draft.itemPrices, [id]: price } })}
           />
         </div>
         <div className="space-y-3 border-t border-line-2 bg-panel px-5 py-4">
@@ -897,11 +909,15 @@ function ScheduleEditor({
 function ItemAssignment({
   catalog,
   itemIds,
+  prices,
   onChange,
+  onPriceChange,
 }: {
   catalog: StaffMenuResponse;
   itemIds: string[];
+  prices: Record<string, number | null>;
   onChange: (ids: string[]) => void;
+  onPriceChange: (itemId: string, price: number | null) => void;
 }) {
   const t = useTranslations();
   const locale = useLocale();
@@ -936,9 +952,13 @@ function ItemAssignment({
       </legend>
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="rounded-[12px] border border-line">
-          <p className="border-b border-line-soft px-4 py-2.5 text-[13px] font-semibold text-ink-2">
-            {t("menuSchedule.onThisMenu")}
-          </p>
+          <div className="border-b border-line-soft px-4 py-2.5">
+            <p className="flex items-center justify-between text-[13px] font-semibold text-ink-2">
+              <span>{t("menuSchedule.onThisMenu")}</span>
+              <span>{t("menuSchedule.priceOnMenu")}</span>
+            </p>
+            <p className="mt-0.5 text-[12px] text-muted">{t("menuSchedule.priceHint")}</p>
+          </div>
           {itemIds.length === 0 ? (
             <p className="px-4 py-6 text-center text-[13px] text-muted">
               {t("menuSchedule.noItems")}
@@ -967,6 +987,12 @@ function ItemAssignment({
                         </span>
                       )}
                     </span>
+                    <PriceInput
+                      name={name}
+                      normal={item?.priceYen ?? null}
+                      value={prices[id] ?? null}
+                      onChange={(p) => onPriceChange(id, p)}
+                    />
                     <button
                       type="button"
                       disabled={index === 0}
@@ -1058,5 +1084,57 @@ function ItemAssignment({
         </div>
       </div>
     </fieldset>
+  );
+}
+
+/** Price of one item on this menu: blank = the item's normal price (shown as the placeholder). */
+function PriceInput({
+  name,
+  normal,
+  value,
+  onChange,
+}: {
+  name: string;
+  normal: number | null;
+  value: number | null;
+  onChange: (price: number | null) => void;
+}) {
+  const t = useTranslations();
+  const locale = useLocale();
+  const differs = value !== null && normal !== null && value !== normal;
+  return (
+    <label className="relative shrink-0">
+      <span className="sr-only">{t("menuSchedule.priceFor", { name })}</span>
+      <span
+        aria-hidden
+        className="pointer-events-none absolute top-1/2 left-2 -translate-y-1/2 text-[12px] text-muted"
+      >
+        ¥
+      </span>
+      <input
+        type="number"
+        inputMode="numeric"
+        min={0}
+        max={10_000_000}
+        step={1}
+        value={value ?? ""}
+        placeholder={normal !== null ? String(normal) : ""}
+        title={
+          normal !== null
+            ? t("menuSchedule.normalPrice", { price: formatYen(normal, locale) })
+            : undefined
+        }
+        onChange={(e) => {
+          const raw = e.target.value.trim();
+          if (raw === "") {
+            onChange(null);
+            return;
+          }
+          const n = Math.trunc(Number(raw));
+          onChange(Number.isFinite(n) ? Math.max(0, Math.min(10_000_000, n)) : null);
+        }}
+        className={`h-9 w-[92px] rounded-[8px] border pl-5 pr-2 text-right text-[13px] tabular-nums ${differs ? "border-brand bg-brand-tint font-semibold text-brand-dark" : "border-line"}`}
+      />
+    </label>
   );
 }

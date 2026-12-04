@@ -15,6 +15,7 @@ import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { Banner, Button, ConfirmButton, Spinner } from "../../components/ui";
 import { staffApi } from "../../lib/api";
 import { formatYen } from "../../lib/format";
+import { LocationTools } from "../../components/LocationTools";
 import { DeliveryAreaMap } from "./DeliveryAreaMap";
 import { onlineErrorKey } from "./shared";
 
@@ -83,7 +84,7 @@ export function SettingsForm() {
 
   return (
     <div className="space-y-5">
-      <div className="sticky top-0 z-10 -mx-6 -mt-6 flex items-center gap-3 border-b border-line-2 bg-canvas/95 px-6 py-3 backdrop-blur">
+      <div className="sticky -top-6 z-10 -mx-6 -mt-6 flex items-center gap-3 border-b border-line-2 bg-canvas px-6 py-3">
         {msg && (
           <div className="min-w-0 flex-1">
             <Banner tone={msg.tone}>{msg.text}</Banner>
@@ -280,6 +281,17 @@ export function SettingsForm() {
       <Card title={t("online.deliveryArea")} hint={t("online.deliveryAreaHint")}>
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <div className="space-y-2">
+            <LocationTools
+              near={s.storeLocation}
+              onPick={(p) =>
+                set({
+                  storeLocation: {
+                    latitude: Math.round(p.latitude * 1e6) / 1e6,
+                    longitude: Math.round(p.longitude * 1e6) / 1e6,
+                  },
+                })
+              }
+            />
             <DeliveryAreaMap
               location={s.storeLocation}
               tiers={tiers}

@@ -35,13 +35,20 @@ export function DeliveryAreaMap({
   onChange,
   label,
   className = "",
+  initialCenter = null,
+  areaCenter = null,
 }: {
   location: LatLng | null;
   tiers: FeeTierDto[];
   onChange: (next: LatLng) => void;
   label: string;
   className?: string;
+  /** Where the map starts before a pin is placed (e.g. the store, for a customer's delivery pin). */
+  initialCenter?: LatLng | null;
+  /** Centre the tier circles here instead of on the pin (a customer's pin inside the store's delivery area). */
+  areaCenter?: LatLng | null;
 }) {
+  const initialCenterRef = useRef(initialCenter);
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<Leaflet.Map | null>(null);
   const marker = useRef<Leaflet.Marker | null>(null);
@@ -58,9 +65,13 @@ export function DeliveryAreaMap({
     void import("leaflet").then((mod) => {
       const lib = (mod as { default?: typeof Leaflet }).default ?? mod;
       if (cancelled || !el.current) return;
+      const start = initialCenterRef.current;
       instance = lib
         .map(el.current, { scrollWheelZoom: false })
-        .setView(DEFAULT_CENTER, DEFAULT_ZOOM);
+        .setView(
+          start ? [start.latitude, start.longitude] : DEFAULT_CENTER,
+          start ? 14 : DEFAULT_ZOOM,
+        );
       lib.tileLayer(TILE_URL, { maxZoom: 19, attribution: TILE_ATTRIBUTION }).addTo(instance);
       rings.current = lib.layerGroup().addTo(instance);
       instance.on("click", (e: Leaflet.LeafletMouseEvent) =>
@@ -109,14 +120,22 @@ export function DeliveryAreaMap({
     }
   }, [L, location]);
 
-  // Tier circles; re-frame the map when the outer radius changes or the pin is first placed.
+  // Tier circles around the area centre (the pin itself, unless `areaCenter` is given); re-frame the map when the outer
+  // radius changes, when the area first appears, or when the pin jumps out of view.
+  const areaLat = areaCenter?.latitude;
+  const areaLng = areaCenter?.longitude;
   useEffect(() => {
     const m = map.current;
     const group = rings.current;
     if (!L || !m || !group) return;
     group.clearLayers();
-    if (!location) return;
-    const center: [number, number] = [location.latitude, location.longitude];
+    const area =
+      areaLat !== undefined && areaLng !== undefined
+        ? { latitude: areaLat, longitude: areaLng }
+        : location;
+    if (!area) return;
+    const center: [number, number] = [area.latitude, area.longitude];
+    const pin: [number, number] | null = location ? [location.latitude, location.longitude] : null;
     const brand = cssColor("--color-brand", "#db020e");
     const brandDark = cssColor("--color-brand-dark", "#b0010b");
     const sorted = [...tiers].sort((a, b) => b.maxDistanceM - a.maxDistanceM);
@@ -137,10 +156,13 @@ export function DeliveryAreaMap({
       lastFit.current = fitKey;
       if (outer > 0) m.fitBounds(L.latLng(center).toBounds(outer * 2), { padding: [16, 16] });
       else m.setView(center, 15);
-    } else if (!m.getBounds().contains(center)) {
-      m.panTo(center);
+    } else if (pin && !m.getBounds().contains(pin)) {
+      // The pin jumped out of view (address search, current location).
+      if (pin[0] === center[0] && pin[1] === center[1] && outer > 0)
+        m.fitBounds(L.latLng(center).toBounds(outer * 2), { padding: [16, 16] });
+      else m.setView(pin, Math.max(m.getZoom(), 15));
     }
-  }, [L, location, tiers]);
+  }, [L, location, tiers, areaLat, areaLng]);
 
   return (
     <div

@@ -41,7 +41,11 @@
     "notFound": "Page not found.",
     "home": "Go to dashboard",
     "switchLanguage": "Switch display language",
-    "restaurantStatus": { "active": "Active", "suspended": "Suspended", "closed": "Closed" }
+    "restaurantStatus": {
+      "active": "Active",
+      "suspended": "Suspended",
+      "closed": "Closed"
+    }
   },
   "status": {
     "active": "Active",
@@ -196,7 +200,11 @@
   "plans": {
     "title": "Plans",
     "subtitle": "Available plans and their features (read-only)",
-    "names": { "basic": "Basic", "standard": "Standard", "premium": "Premium (not approved)" },
+    "names": {
+      "basic": "Basic",
+      "standard": "Standard",
+      "premium": "Premium (not approved)"
+    },
     "summary": {
       "basic": "Dine-in: tables, POS, QR ordering, kitchen, floor, cash checkout, menu schedules",
       "standard": "Everything in Basic + online ordering (pickup and delivery)"
@@ -255,7 +263,10 @@
       "endsAt": "Empty = no end date",
       "ownerEmail": "The invitation link is issued for this address."
     },
-    "statuses": { "active": "Active", "trial": "Trial" },
+    "statuses": {
+      "active": "Active",
+      "trial": "Trial"
+    },
     "today": "Today",
     "noEnd": "None",
     "noPremium": "Premium cannot be selected because it is not approved.",
@@ -424,7 +435,11 @@
     "to": "To",
     "operatorEmail": "Operator email",
     "allActions": "All actions",
-    "outcomes": { "success": "Success", "denied": "Denied", "failure": "Failed" },
+    "outcomes": {
+      "success": "Success",
+      "denied": "Denied",
+      "failure": "Failed"
+    },
     "allOutcomes": "All outcomes",
     "restaurantId": "Restaurant ID",
     "apply": "Apply",
@@ -468,5 +483,10 @@
       "platform_brand_created": "Brand created",
       "platform_access_denied": "Denied (missing permission)"
     }
+  },
+  "timeZones": {
+    "Asia/Tokyo": "Japan",
+    "Asia/Kathmandu": "Nepal",
+    "America/New_York": "USA – New Jersey / New York"
   }
 }

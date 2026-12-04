@@ -9,14 +9,13 @@
  */
 import type { KitchenTicketDto } from "@restaurant-platform/contracts";
 import { useLocale, useTranslations } from "next-intl";
-import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { LangToggle } from "../../../components/LangToggle";
-import { Spinner } from "../../../components/ui";
-import { useStaff } from "../../../features/staff/StaffProvider";
-import { errorKey, staffApi } from "../../../lib/api";
-import { formatTime, minutesSince, pickSnapshotName } from "../../../lib/format";
-import { useRealtime } from "../../../lib/realtime";
+import { LangToggle } from "../../../../components/LangToggle";
+import { Spinner } from "../../../../components/ui";
+import { useStaff } from "../../../../features/staff/StaffProvider";
+import { errorKey, staffApi } from "../../../../lib/api";
+import { formatTime, minutesSince, pickSnapshotName } from "../../../../lib/format";
+import { useRealtime } from "../../../../lib/realtime";
 
 type View = "preparing" | "ready";
 
@@ -92,18 +91,8 @@ export default function KitchenPage() {
   const list = view === "preparing" ? preparing : ready;
 
   return (
-    <div className="flex h-dvh flex-col bg-ink text-white">
+    <div className="flex min-h-0 flex-1 flex-col bg-ink text-white">
       <header className="flex h-[65px] shrink-0 items-center gap-3 border-b border-white/10 px-4 sm:gap-4 sm:px-5">
-        <Link
-          href="/tables"
-          className="flex size-11 items-center justify-center rounded-[10px] bg-white/10"
-          aria-label={t("common.back")}
-        >
-          ‹
-        </Link>
-        <span className="flex size-10 items-center justify-center rounded-[10px] bg-brand text-[18px] font-bold">
-          {me.brand.shortMark}
-        </span>
         <h1 className="text-[20px] font-bold whitespace-nowrap">{t("kitchen.title")}</h1>
         <span className="ml-auto hidden text-[13px] text-white/70 lg:block">
           {t("kitchen.hint")}

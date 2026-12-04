@@ -26,6 +26,7 @@ import type { Brand, IssuedInvitation } from "../../../../lib/types";
 import { useApiGet } from "../../../../lib/useApi";
 import type { FormSubmitEvent } from "../../../../lib/forms";
 import { useLocale } from "next-intl";
+import { TIME_ZONES, useTimeZoneLabel } from "../../../../lib/timezones";
 
 interface Draft {
   brandId: string;
@@ -113,6 +114,7 @@ export default function NewRestaurantPage() {
   const t = useTranslations("wizard");
   const tc = useTranslations("common");
   const tp = useTranslations("plans");
+  const tz_ = useTimeZoneLabel();
   const locale = useLocale();
   const { can } = useSession();
   const brands = useApiGet<{ brands: Brand[] }>("/brands");
@@ -259,7 +261,7 @@ export default function NewRestaurantPage() {
                   [t("f.contactPhone"), draft.contactPhone || "—"],
                   [t("f.branchName"), draft.branchName],
                   [t("f.address"), draft.address || "—"],
-                  [t("f.timeZone"), draft.timeZone],
+                  [t("f.timeZone"), tz_(draft.timeZone)],
                   [t("f.plan"), tp(`names.${draft.planCode}`)],
                   [t("f.status"), t(`statuses.${draft.status}`)],
                   [t("f.startsAt"), draft.startsAt || t("today")],
@@ -415,7 +417,11 @@ export default function NewRestaurantPage() {
                     <Field label={t("f.timeZone")} required>
                       {({ id }) => (
                         <Select id={id} value={draft.timeZone} onChange={set("timeZone")}>
-                          <option value="Asia/Tokyo">Asia/Tokyo</option>
+                          {TIME_ZONES.map((tz) => (
+                            <option key={tz} value={tz}>
+                              {tz_(tz)}
+                            </option>
+                          ))}
                         </Select>
                       )}
                     </Field>

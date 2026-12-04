@@ -67,7 +67,8 @@
     "elapsed": "{time} ({minutes} min)",
     "revokeGuests": "Sign out guest phones",
     "revokeGuestsConfirm": "Sign out all phones ordering for this table? Guests can scan the QR again to keep ordering.",
-    "viewOrders": "View orders"
+    "viewOrders": "View orders",
+    "empty": "No tables yet. Add your first table to start seating guests."
   },
   "pos": {
     "search": "Search by name or code",
@@ -290,7 +291,12 @@
       }
     },
     "onNoMenu": "Not on any menu: cannot be ordered",
-    "menus": "Menus"
+    "menus": "Menus",
+    "addCategory": "Add category",
+    "noCategories": "No categories yet. Create a category (e.g. Drinks, Mains) first, then add items to it.",
+    "emptyCategory": "No items in this category yet. Use “Add item” and pick this category.",
+    "categoryNameJa": "Category name (Japanese)",
+    "categoryNameEn": "Category name (English, optional)"
   },
   "guest": {
     "table": "Table {name}",
@@ -474,7 +480,9 @@
     "saved": "Settings saved.",
     "deliveryNotConfigured": "Delivery needs the store location and at least one distance.",
     "invalidHours": "Check the hours: a closing time must be after the opening time and windows must not overlap.",
-    "invalidTiers": "Each delivery distance can be used only once."
+    "invalidTiers": "Each delivery distance can be used only once.",
+    "mapPin": "Delivery pin",
+    "openInMaps": "Open in Google Maps"
   },
   "shop": {
     "notFound": "This ordering link is not valid.",
@@ -550,7 +558,11 @@
     "recentOrder": "Your recent order #{no}",
     "reasonLabel": "Reason: {reason}",
     "liveOff": "Updating… changes appear when the connection returns.",
-    "orderAgain": "Back to the menu"
+    "orderAgain": "Back to the menu",
+    "deliveryLocation": "Delivery location",
+    "pinHint": "Drag the pin to your exact door. Delivery area and fee are based on the pin.",
+    "addressLandmark": "Address / nearby landmark",
+    "needPin": "Set your location on the map first."
   },
   "shopErrors": {
     "address_not_found": "We could not find this address. Please check the postal code and street.",
@@ -787,7 +799,8 @@
       "lunch": "Lunch",
       "dinner": "Dinner",
       "all_day": "All-Day",
-      "custom": "Custom"
+      "custom": "Custom",
+      "breakfast": "Breakfast"
     },
     "notServed": "Not served",
     "start": "Start time",
@@ -826,7 +839,12 @@
       "invalid_menu_items": "Some items no longer exist. Reload and try again.",
       "too_many_menus": "This store has the maximum number of menus.",
       "validation_failed": "Check the entries (name and times are required)."
-    }
+    },
+    "priceOnMenu": "Price on this menu",
+    "priceHint": "Leave blank to charge the normal price. Enter a different price to charge it while this menu is being served (e.g. a breakfast dish ordered at lunch).",
+    "priceFor": "Price of {name} on this menu",
+    "normalPrice": "Normal price: {price}",
+    "specialPrices": "{count, plural, one {# item has its own price on this menu} other {# items have their own price on this menu}}"
   },
   "activation": {
     "title": "Activate your account",
@@ -866,5 +884,19 @@
     "submit": "Save new password",
     "done": "Your password has been changed and all devices have been signed out. Please sign in again.",
     "toLogin": "Go to sign in"
+  },
+  "places": {
+    "search": "Search an address or place (e.g. Urlabari)",
+    "searching": "Searching…",
+    "searchFailed": "Address search is unavailable right now. Move the pin on the map instead.",
+    "noResults": "No matching places. Try another spelling, or move the pin on the map.",
+    "hint": "Pick a suggestion, use your current location, or drag the pin on the map.",
+    "useMyLocation": "Use my current location",
+    "locating": "Finding you…",
+    "locate": {
+      "insecure": "Current location needs a secure page (https or localhost). Search or drag the pin instead.",
+      "denied": "Location permission was denied. Allow it in your browser settings, or search / drag the pin.",
+      "unavailable": "Could not get your location. Search or drag the pin instead."
+    }
   }
 }

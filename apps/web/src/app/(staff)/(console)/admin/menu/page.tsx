@@ -86,6 +86,7 @@ export default function AdminMenuPage() {
   // Named menus (Lunch, Dinner, All-Day…) each item is on: shown per item; managed on "Menus & Schedules".
   const [menus, setMenus] = useState<MenuDto[]>([]);
   const [editor, setEditor] = useState<Editor | null>(null);
+  const [addingCategory, setAddingCategory] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(
@@ -127,16 +128,38 @@ export default function AdminMenuPage() {
   }
 
   const items = menu?.categories.flatMap((c) => c.items) ?? [];
+  const hasCategories = (menu?.categories.length ?? 0) > 0;
+
+  async function createCategory(e: FormSubmitEvent) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    const last = Math.max(0, ...(menu?.categories ?? []).map((c) => c.sortOrder));
+    setAddingCategory(false);
+    await run(() =>
+      staffApi.send("POST", "/menu/categories", {
+        nameJa: field(f, "nameJa"),
+        nameEn: field(f, "nameEn") || null,
+        sortOrder: last + 10,
+      }),
+    );
+  }
   const editing =
     editor?.mode === "edit" ? (items.find((i) => i.id === editor.itemId) ?? null) : null;
 
   return (
     <>
       <PageHeader title={t("adminMenu.title")}>
+        <Button className="h-11 px-4" onClick={() => setAddingCategory(true)}>
+          + {t("adminMenu.addCategory")}
+        </Button>
         <Button
           variant="dark"
           className="h-11 px-4"
-          onClick={() => setEditor({ session: ++editorSessions, mode: "add" })}
+          onClick={() => {
+            // An item needs a category: with none yet, start by creating one.
+            if (menu && !hasCategories) setAddingCategory(true);
+            else setEditor({ session: ++editorSessions, mode: "add" });
+          }}
         >
           + {t("adminMenu.addItem")}
         </Button>
@@ -150,11 +173,23 @@ export default function AdminMenuPage() {
         )}
         {!menu ? (
           <Spinner label={t("common.loading")} />
+        ) : !hasCategories ? (
+          <div className="flex flex-col items-center gap-3 rounded-[12px] border border-dashed border-line bg-white p-10 text-center">
+            <p className="text-[15px] text-muted">{t("adminMenu.noCategories")}</p>
+            <Button variant="dark" className="h-12 px-5" onClick={() => setAddingCategory(true)}>
+              + {t("adminMenu.addCategory")}
+            </Button>
+          </div>
         ) : (
           <div className="space-y-6">
             {menu.categories.map((c) => (
               <div key={c.id}>
                 <h2 className="mb-2 text-[16px] font-bold">{pickName(c.name, locale)}</h2>
+                {c.items.length === 0 && (
+                  <p className="rounded-[12px] border border-dashed border-line bg-white px-4 py-3 text-[13px] text-muted">
+                    {t("adminMenu.emptyCategory")}
+                  </p>
+                )}
                 <ul className="divide-y divide-line-soft rounded-[12px] border border-line bg-white">
                   {c.items.map((i) => (
                     <li key={i.id} className="flex flex-wrap items-center gap-3 px-4 py-3 sm:gap-4">
@@ -229,6 +264,38 @@ export default function AdminMenuPage() {
           </div>
         )}
       </section>
+      {addingCategory && (
+        <Dialog title={t("adminMenu.addCategory")} onClose={() => setAddingCategory(false)}>
+          <form onSubmit={(e) => void createCategory(e)} className="space-y-3">
+            <label className="block text-[14px] font-medium">
+              {t("adminMenu.categoryNameJa")}
+              <input
+                name="nameJa"
+                required
+                maxLength={60}
+                autoFocus
+                className="mt-1 h-11 w-full rounded-[10px] border border-line px-3"
+              />
+            </label>
+            <label className="block text-[14px] font-medium">
+              {t("adminMenu.categoryNameEn")}
+              <input
+                name="nameEn"
+                maxLength={60}
+                className="mt-1 h-11 w-full rounded-[10px] border border-line px-3"
+              />
+            </label>
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <Button className="h-12" onClick={() => setAddingCategory(false)}>
+                {t("common.cancel")}
+              </Button>
+              <Button type="submit" variant="dark" className="h-12">
+                {t("adminMenu.create")}
+              </Button>
+            </div>
+          </form>
+        </Dialog>
+      )}
       {editor && menu && (editor.mode === "add" || editing) && (
         <ItemDialog
           key={editor.session}

@@ -6,9 +6,8 @@
  * (pickup acknowledgement, serve). Socket events trigger a refetch; PostgreSQL is the source of truth.
  */
 import { useLocale, useTranslations } from "next-intl";
-import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { LangToggle } from "../../../components/LangToggle";
+import { LangToggle } from "../../../../components/LangToggle";
 import {
   ActiveTablesGrid,
   EmptyNote,
@@ -17,11 +16,11 @@ import {
   Section,
   SummaryStat,
   groupByTable,
-} from "../../../features/floor/FloorSections";
-import { type ReadyAlert, useFloorBoard } from "../../../features/floor/useFloorBoard";
-import { useStaff } from "../../../features/staff/StaffProvider";
-import { ApiError, errorKey } from "../../../lib/api";
-import { pickSnapshotName } from "../../../lib/format";
+} from "../../../../features/floor/FloorSections";
+import { type ReadyAlert, useFloorBoard } from "../../../../features/floor/useFloorBoard";
+import { useStaff } from "../../../../features/staff/StaffProvider";
+import { ApiError, errorKey } from "../../../../lib/api";
+import { pickSnapshotName } from "../../../../lib/format";
 
 const VIBRATE_KEY = "rp_floor_vibrate";
 
@@ -142,15 +141,9 @@ export default function FloorPage() {
   const counts = board?.counts ?? null;
 
   return (
-    <div className="flex min-h-dvh flex-col bg-canvas">
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-canvas">
       <header className="sticky top-0 z-30 bg-ink text-white shadow-md shadow-ink/20">
-        <div className="mx-auto flex max-w-[1440px] items-center gap-3 px-4 pt-3 lg:px-6">
-          <span
-            className="flex size-10 shrink-0 items-center justify-center rounded-[10px] bg-brand text-[18px] font-bold"
-            aria-label={me.brand.displayName}
-          >
-            {me.brand.shortMark}
-          </span>
+        <div className="flex w-full items-center gap-3 px-4 pt-3 lg:px-6">
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-[18px] leading-tight font-bold">{tf("title")}</h1>
             <p className="truncate text-[12px] text-white/70">{me.user.displayName}</p>
@@ -173,37 +166,9 @@ export default function FloorPage() {
           >
             {vibrate ? tf("vibrateOn") : tf("vibrateOff")}
           </button>
-          <nav aria-label={t("nav.main")} className="flex items-center gap-1">
-            {can("tables.view") && (
-              <Link
-                href="/tables"
-                className="flex size-10 items-center justify-center rounded-full text-white/80 hover:bg-white/10 hover:text-white"
-                aria-label={t("nav.tables")}
-              >
-                <span
-                  aria-hidden
-                  className="nav-icon size-[22px]"
-                  style={{ maskImage: "url(/icons/tables.svg)" }}
-                />
-              </Link>
-            )}
-            {can("kitchen.view") && (
-              <Link
-                href="/kitchen"
-                className="flex size-10 items-center justify-center rounded-full text-white/80 hover:bg-white/10 hover:text-white"
-                aria-label={t("nav.kitchen")}
-              >
-                <span
-                  aria-hidden
-                  className="nav-icon size-[22px]"
-                  style={{ maskImage: "url(/icons/kitchen.svg)" }}
-                />
-              </Link>
-            )}
-          </nav>
           <LangToggle dark compact />
         </div>
-        <div className="mx-auto flex max-w-[1440px] gap-2 px-4 pt-3 pb-3 lg:px-6">
+        <div className="flex w-full gap-2 px-4 pt-3 pb-3 lg:px-6">
           <SummaryStat
             label={tf("statReady")}
             value={counts?.ready ?? null}
@@ -264,7 +229,7 @@ export default function FloorPage() {
         ))}
       </div>
 
-      <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-4 lg:px-6 lg:py-6">
+      <main className="w-full flex-1 px-4 py-4 lg:px-6 lg:py-6">
         {notice && (
           <div
             role={notice.tone === "error" ? "alert" : "status"}

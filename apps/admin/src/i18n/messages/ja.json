@@ -41,7 +41,11 @@
     "notFound": "ページが見つかりません。",
     "home": "ダッシュボードへ",
     "switchLanguage": "表示言語を切り替える",
-    "restaurantStatus": { "active": "稼働中", "suspended": "停止中", "closed": "解約済み" }
+    "restaurantStatus": {
+      "active": "稼働中",
+      "suspended": "停止中",
+      "closed": "解約済み"
+    }
   },
   "status": {
     "active": "有効",
@@ -196,7 +200,11 @@
   "plans": {
     "title": "契約・プラン",
     "subtitle": "提供中のプランと含まれる機能（読み取り専用）",
-    "names": { "basic": "Basic", "standard": "Standard", "premium": "Premium（未承認）" },
+    "names": {
+      "basic": "Basic",
+      "standard": "Standard",
+      "premium": "Premium（未承認）"
+    },
     "summary": {
       "basic": "店内飲食：テーブル管理・POS・QRオーダー・キッチン・ホール・現金会計・メニュー時間帯",
       "standard": "Basic のすべて ＋ オンライン注文（テイクアウト受取・デリバリー）"
@@ -255,7 +263,10 @@
       "endsAt": "未入力の場合は終了日なし",
       "ownerEmail": "このアドレス宛ての招待リンクを発行します。"
     },
-    "statuses": { "active": "有効", "trial": "トライアル" },
+    "statuses": {
+      "active": "有効",
+      "trial": "トライアル"
+    },
     "today": "本日",
     "noEnd": "なし",
     "noPremium": "Premium プランは未承認のため選択できません。",
@@ -424,7 +435,11 @@
     "to": "終了日",
     "operatorEmail": "運営者のメール",
     "allActions": "すべての操作",
-    "outcomes": { "success": "成功", "denied": "拒否", "failure": "失敗" },
+    "outcomes": {
+      "success": "成功",
+      "denied": "拒否",
+      "failure": "失敗"
+    },
     "allOutcomes": "すべての結果",
     "restaurantId": "店舗ID",
     "apply": "絞り込む",
@@ -468,5 +483,10 @@
       "platform_brand_created": "ブランドを作成",
       "platform_access_denied": "権限不足で拒否"
     }
+  },
+  "timeZones": {
+    "Asia/Tokyo": "日本",
+    "Asia/Kathmandu": "ネパール",
+    "America/New_York": "アメリカ – ニュージャージー / ニューヨーク"
   }
 }

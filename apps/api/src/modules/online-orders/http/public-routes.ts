@@ -25,10 +25,17 @@ const StoreToken = z.string().regex(/^[A-Za-z0-9_-]{22,64}$/);
 const Items = OrderItemsBody.shape.items;
 const Fulfillment = z.enum(["pickup", "delivery"]);
 
+// Map pin form (`location` set) or structured Japanese form (postal code, prefecture, city): see verifyAddress.
 const Address = z.strictObject({
-  postalCode: z.string().trim().min(7).max(10),
-  prefecture: z.string().trim().min(1).max(10),
-  city: z.string().trim().min(1).max(60),
+  location: z
+    .strictObject({
+      latitude: z.number().min(-90).max(90),
+      longitude: z.number().min(-180).max(180),
+    })
+    .nullish(),
+  postalCode: z.string().trim().max(10).nullish(),
+  prefecture: z.string().trim().max(10).nullish(),
+  city: z.string().trim().max(60).nullish(),
   line1: z.string().trim().min(1).max(120),
   line2: z.string().trim().max(120).nullish(),
   instructions: z.string().max(200).nullish(),

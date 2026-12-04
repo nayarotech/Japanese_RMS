@@ -36,6 +36,8 @@ const config: NextConfig = {
     // Delivery-area map tiles (Leaflet). Empty = OpenStreetMap's public tiles, fine for low staff-only traffic.
     NEXT_PUBLIC_MAP_TILE_URL: process.env.NEXT_PUBLIC_MAP_TILE_URL ?? "",
     NEXT_PUBLIC_MAP_ATTRIBUTION: process.env.NEXT_PUBLIC_MAP_ATTRIBUTION ?? "",
+    // Address search for the map pickers. Empty = Photon's public instance (fair use); self-host it for production.
+    NEXT_PUBLIC_PLACES_URL: process.env.NEXT_PUBLIC_PLACES_URL ?? "",
   },
   // Same-origin contract: the browser calls /api/* on the web origin; Next forwards to the private API.
   // In production the load balancer performs this routing (docs/architecture/01-high-level.md).
@@ -50,7 +52,8 @@ const config: NextConfig = {
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "X-Frame-Options", value: "DENY" },
-          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+          // geolocation=(self): "Use my current location" on the delivery/store map pickers, this site only.
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self)" },
         ],
       },
     ]);

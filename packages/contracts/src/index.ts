@@ -95,7 +95,7 @@ export interface StaffMenuResponse {
 // ---------------------------------------------------------------- menu scheduling (Lunch / Dinner / All-Day / custom)
 
 /** Display label only: behaviour comes from `MenuAvailabilityMode`. */
-export type MenuTypeLabel = "lunch" | "dinner" | "all_day" | "custom";
+export type MenuTypeLabel = "breakfast" | "lunch" | "dinner" | "all_day" | "custom";
 /** "scheduled": own weekly windows. "operating_hours": whenever the ordering channel is operating. */
 export type MenuAvailabilityMode = "operating_hours" | "scheduled";
 export type OrderingContext = "DINE_IN_QR" | "STAFF_POS" | "ONLINE_PICKUP" | "ONLINE_DELIVERY";
@@ -122,6 +122,8 @@ export interface MenuDto {
   schedules: MenuScheduleWindowDto[];
   /** Assigned menu items in display order (the same item may be on several menus). */
   itemIds: string[];
+  /** Item id -> price on THIS menu, for items priced differently here (others use the item's normal price). */
+  itemPrices: Record<string, number>;
 }
 
 export interface MenusResponse {
@@ -141,6 +143,8 @@ export interface MenuInputDto {
   displayOrder: number;
   schedules: Omit<MenuScheduleWindowDto, "isOvernight">[];
   itemIds: string[];
+  /** Item id -> price on this menu; omitted/null = the item's normal price. */
+  itemPrices?: Record<string, number | null>;
 }
 
 /** Server-resolved menu availability for one service time (customer menus, POS, admin preview). */
@@ -565,6 +569,8 @@ export interface StorefrontResponse {
     prepMinutes: number;
     radiusM: number;
     tiers: FeeTierDto[];
+    /** Store location: centre of the delivery area. */
+    center: { latitude: number; longitude: number } | null;
     distanceBasis: "straight_line";
     paymentMethod: OnlinePaymentMethod;
   } | null;
@@ -575,10 +581,18 @@ export interface StorefrontResponse {
   menuFor: { fulfillmentType: FulfillmentType; pickupTime: string | null } | null;
 }
 
+/**
+ * Delivery address. Two forms:
+ * - Map pin (the storefront's form): `location` is the point the customer placed on the map; it decides the delivery
+ *   area and fee. `line1` is the address or landmark text for the rider; postal code / prefecture / city are optional.
+ * - Structured Japanese address (no `location`): postal code, prefecture, city and line1 are required and the server
+ *   geocodes them (needs GEOCODER_PROVIDER).
+ */
 export interface DeliveryAddressInput {
-  postalCode: string;
-  prefecture: string;
-  city: string;
+  location?: { latitude: number; longitude: number } | null;
+  postalCode?: string | null;
+  prefecture?: string | null;
+  city?: string | null;
   line1: string;
   line2?: string | null;
   instructions?: string | null;
@@ -723,6 +737,8 @@ export interface OnlineOrderContactDto {
     line1: string | null;
     line2: string | null;
     instructions: string | null;
+    /** Where the order goes: the customer's map pin (or the geocoded address). */
+    location: { latitude: number; longitude: number } | null;
   } | null;
 }
 

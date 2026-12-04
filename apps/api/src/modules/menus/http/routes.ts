@@ -75,6 +75,8 @@ const MenuBody = z.strictObject({
     )
     .max(42),
   itemIds: z.array(z.uuid()).max(MAX_ITEMS_PER_MENU),
+  /** Price of an item on THIS menu (e.g. breakfast dish at lunch). Missing or null = the item's normal price. */
+  itemPrices: z.record(z.uuid(), z.int().min(0).max(10_000_000).nullable()).optional(),
 });
 
 export interface MenuRouteHooks {

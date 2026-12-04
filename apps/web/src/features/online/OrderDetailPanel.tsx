@@ -223,8 +223,29 @@ export function OrderDetailPanel({
                   <>
                     <Row
                       label={t("online.address")}
-                      value={`〒${contact.address.postalCode ?? ""} ${contact.address.prefecture ?? ""}${contact.address.city ?? ""}${contact.address.line1 ?? ""} ${contact.address.line2 ?? ""}`}
+                      value={[
+                        contact.address.postalCode ? `〒${contact.address.postalCode}` : null,
+                        `${contact.address.prefecture ?? ""}${contact.address.city ?? ""}${contact.address.line1 ?? ""}`,
+                        contact.address.line2,
+                      ]
+                        .filter((x) => !!x && x.trim().length > 0)
+                        .join(" ")}
                     />
+                    {contact.address.location && (
+                      <Row
+                        label={t("online.mapPin")}
+                        value={
+                          <a
+                            href={`https://www.google.com/maps/search/?api=1&query=${String(contact.address.location.latitude)},${String(contact.address.location.longitude)}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-semibold text-brand underline"
+                          >
+                            {t("online.openInMaps")}
+                          </a>
+                        }
+                      />
+                    )}
                     {contact.address.instructions && (
                       <Row label={t("online.instructions")} value={contact.address.instructions} />
                     )}

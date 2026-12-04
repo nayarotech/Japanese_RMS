@@ -15,6 +15,7 @@ import {
   type MenuTime,
   type ResolvedMenus,
   assertItemsOrderableAt,
+  priceAt,
   resolveAvailableMenus,
 } from "./scheduling/availability.js";
 
@@ -245,7 +246,9 @@ export async function getOrderableItems(
   const missing = unique.filter((id) => !map.has(id));
   if (missing.length > 0)
     throw Errors.unprocessable("item_not_found", "Unknown menu item", { menuItemIds: missing });
-  await assertItemsOrderableAt(tx, locationId, unique, at);
+  // Time-of-day pricing: charge the item's price on the menus available at the service time.
+  const resolved = await assertItemsOrderableAt(tx, locationId, unique, at);
+  for (const item of map.values()) item.priceYen = priceAt(resolved, item.id, item.priceYen);
   return map;
 }
 
@@ -320,7 +323,15 @@ export async function getAvailableMenu(
     : new Set(resolved.availableItemMenus.keys());
   return {
     categories: categories
-      .map((c) => ({ ...c, items: c.items.filter((i) => visible.has(i.id)) }))
+      .map((c) => ({
+        ...c,
+        // Show the price the server will charge now (time-of-day pricing); browse-only shows normal prices.
+        items: c.items
+          .filter((i) => visible.has(i.id))
+          .map((i) =>
+            opts.browseOnly ? i : { ...i, priceYen: priceAt(resolved, i.id, i.priceYen) },
+          ),
+      }))
       .filter((c) => c.items.length > 0),
     availability: toAvailabilityView(resolved, {
       browseOnly: opts.browseOnly ?? false,

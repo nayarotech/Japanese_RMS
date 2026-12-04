@@ -18,7 +18,10 @@ import { useLocale, useTranslations } from "next-intl";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MenuItemImage } from "../../../components/MenuItemImage";
+import { LocationTools, type PickedPoint } from "../../../components/LocationTools";
 import { Banner } from "../../../components/ui";
+import { DeliveryAreaMap } from "../../../features/online/DeliveryAreaMap";
+import { reversePlace } from "../../../lib/places";
 import { CartBar, CartPanel } from "../../../features/customer/CartPanel";
 import {
   CustomerHeader,
@@ -89,10 +92,9 @@ function errorText(t: T, err: unknown): string {
   return t("errors.generic");
 }
 
+// Delivery uses the map-pin form: the pin decides the area and fee; line1 is the address/landmark for the rider.
 const emptyAddress: DeliveryAddressInput = {
-  postalCode: "",
-  prefecture: "",
-  city: "",
+  location: null,
   line1: "",
   line2: "",
   instructions: "",
@@ -911,12 +913,7 @@ function Checkout({
   const branchAddress = locale === "en" ? (p.address.en ?? p.address.ja) : p.address.ja;
   const contactOk =
     contact.name.trim().length > 0 && contact.phone.replace(/[^0-9]/g, "").length >= 10;
-  const addressOk =
-    type !== "delivery" ||
-    (address.postalCode.trim().length >= 7 &&
-      !!address.prefecture.trim() &&
-      !!address.city.trim() &&
-      !!address.line1.trim());
+  const addressOk = type !== "delivery" || (!!address.location && !!address.line1.trim());
   const blockedByCart = cart.problems.length > 0 || cart.orderLines.length === 0;
   const ready =
     store.state === "open" &&
@@ -933,6 +930,24 @@ function Checkout({
         ? tc("online.needContact")
         : null;
   const set = (patch: Partial<DeliveryAddressInput>) => setAddress({ ...address, ...patch });
+  // Latest address for async work (reverse geocoding finishes after newer edits may have happened).
+  const addressRef = useRef(address);
+  addressRef.current = address;
+  const round6 = (n: number) => Math.round(n * 1e6) / 1e6;
+  /** Moves the delivery pin. A search result fills the address text; a located/dragged pin fills it only if empty. */
+  function placePin(p: PickedPoint) {
+    const location = { latitude: round6(p.latitude), longitude: round6(p.longitude) };
+    const cur = addressRef.current;
+    const line1 = p.label ? p.label.slice(0, 120) : cur.line1;
+    setAddress({ ...cur, location, line1 });
+    if (!p.label && !cur.line1.trim()) {
+      void reversePlace(location.latitude, location.longitude, locale).then((r) => {
+        const now = addressRef.current;
+        if (r && !now.line1.trim() && now.location === location)
+          setAddress({ ...now, line1: r.label.slice(0, 120) });
+      });
+    }
+  }
 
   return (
     <div className="mx-auto max-w-[1080px] px-4 pt-4 pb-44 sm:px-6 lg:grid lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start lg:gap-6 lg:pt-6 lg:pb-12">
@@ -1011,40 +1026,26 @@ function Checkout({
 
           {type === "delivery" && store.delivery && (
             <fieldset className="rp-fade mt-4 space-y-3">
-              <legend className="mb-2 text-[14px] font-bold">{t("shop.address")}</legend>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-[140px_1fr_1fr]">
-                <Field
-                  label={t("shop.postalCode")}
-                  value={address.postalCode}
-                  autoComplete="postal-code"
-                  inputMode="numeric"
-                  maxLength={10}
-                  placeholder="150-0002"
-                  required
-                  className="col-span-2 sm:col-span-1"
-                  onChange={(v) => set({ postalCode: v })}
-                />
-                <Field
-                  label={t("shop.prefecture")}
-                  value={address.prefecture}
-                  autoComplete="address-level1"
-                  maxLength={10}
-                  required
-                  onChange={(v) => set({ prefecture: v })}
-                />
-                <Field
-                  label={t("shop.city")}
-                  value={address.city}
-                  autoComplete="address-level2"
-                  maxLength={60}
-                  required
-                  onChange={(v) => set({ city: v })}
-                />
-              </div>
+              <legend className="mb-2 text-[14px] font-bold">{t("shop.deliveryLocation")}</legend>
+              <LocationTools
+                tone="customer"
+                near={address.location ?? store.delivery.center}
+                onPick={placePin}
+              />
+              <DeliveryAreaMap
+                location={address.location ?? null}
+                tiers={store.delivery.tiers}
+                areaCenter={store.delivery.center}
+                initialCenter={store.delivery.center}
+                onChange={(p) => placePin(p)}
+                label={t("shop.deliveryLocation")}
+                className="h-[280px] sm:h-[340px]"
+              />
+              <p className="text-[12px] text-muted">{t("shop.pinHint")}</p>
               <Field
-                label={t("shop.line1")}
+                label={t("shop.addressLandmark")}
                 value={address.line1}
-                autoComplete="address-line1"
+                autoComplete="street-address"
                 maxLength={120}
                 required
                 onChange={(v) => set({ line1: v })}

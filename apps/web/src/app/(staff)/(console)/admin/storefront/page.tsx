@@ -150,8 +150,8 @@ export default function StorefrontSettingsPage() {
         <LangToggle />
       </PageHeader>
       <section className="min-h-0 flex-1 overflow-y-auto bg-canvas p-4 sm:p-6">
-        <div className="mx-auto max-w-[920px] space-y-5">
-          <div className="sticky top-0 z-10 -mx-4 -mt-4 flex items-center gap-3 border-b border-line-2 bg-canvas/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:-mt-6 sm:px-6">
+        <div className="w-full space-y-5">
+          <div className="sticky -top-4 z-10 -mx-4 -mt-4 flex items-center gap-3 border-b border-line-2 bg-canvas px-4 py-3 sm:-top-6 sm:-mx-6 sm:-mt-6 sm:px-6">
             <p className="min-w-0 flex-1 text-[13px] text-muted">{t("intro")}</p>
             <Button
               variant="brand"

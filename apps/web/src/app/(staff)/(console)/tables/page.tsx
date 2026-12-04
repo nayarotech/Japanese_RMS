@@ -18,6 +18,7 @@ import {
 import { useStaff } from "../../../../features/staff/StaffProvider";
 import { errorKey, staffApi } from "../../../../lib/api";
 import { formatTime, formatYen, minutesSince } from "../../../../lib/format";
+import { type FormSubmitEvent, field } from "../../../../lib/forms";
 import { useRealtime } from "../../../../lib/realtime";
 
 export default function TablesPage() {
@@ -30,6 +31,7 @@ export default function TablesPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [seatFor, setSeatFor] = useState<FloorTableDto | null>(null);
   const [guests, setGuests] = useState(2);
+  const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(() => {
@@ -85,6 +87,24 @@ export default function TablesPage() {
     setSelectedId(table.id);
   }
 
+  async function createTable(e: FormSubmitEvent) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    setError(null);
+    try {
+      const { id } = await staffApi.send<{ id: string }>("POST", "/tables", {
+        name: field(f, "name"),
+        capacity: Number(field(f, "capacity")),
+        area: field(f, "area") || null,
+      });
+      setAdding(false);
+      setSelectedId(id);
+    } catch (err) {
+      setError(t(errorKey(err)));
+    }
+    load();
+  }
+
   return (
     <>
       <PageHeader title={t("tables.title")} left={undefined}>
@@ -106,6 +126,11 @@ export default function TablesPage() {
           ))}
         </div>
         <Legend t={t} />
+        {can("tables.manage") && (
+          <Button variant="dark" className="h-11 px-4" onClick={() => setAdding(true)}>
+            + {t("adminTables.addTable")}
+          </Button>
+        )}
         <LangToggle />
       </PageHeader>
       {!connected && (
@@ -122,6 +147,15 @@ export default function TablesPage() {
           )}
           {!tables ? (
             <Spinner label={t("common.loading")} />
+          ) : tables.length === 0 ? (
+            <div className="flex flex-col items-center gap-3 rounded-[12px] border border-dashed border-line bg-white p-10 text-center">
+              <p className="text-[15px] text-muted">{t("tables.empty")}</p>
+              {can("tables.manage") && (
+                <Button variant="dark" className="h-12 px-5" onClick={() => setAdding(true)}>
+                  + {t("adminTables.addTable")}
+                </Button>
+              )}
+            </div>
           ) : (
             <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-4">
               {visible.map((x) => (
@@ -271,6 +305,57 @@ export default function TablesPage() {
           )}
         </aside>
       </div>
+      {adding && (
+        <Dialog title={t("adminTables.addTable")} onClose={() => setAdding(false)}>
+          <form onSubmit={(e) => void createTable(e)} className="space-y-3">
+            <label className="block text-[14px] font-medium">
+              {t("adminTables.name")}
+              <input
+                name="name"
+                required
+                maxLength={20}
+                autoFocus
+                placeholder="T1"
+                className="mt-1 h-11 w-full rounded-[10px] border border-line px-3"
+              />
+            </label>
+            <label className="block text-[14px] font-medium">
+              {t("adminTables.capacity")}
+              <input
+                name="capacity"
+                type="number"
+                min={1}
+                max={50}
+                defaultValue={4}
+                required
+                className="mt-1 h-11 w-full rounded-[10px] border border-line px-3"
+              />
+            </label>
+            <label className="block text-[14px] font-medium">
+              {t("adminTables.area")}
+              <input
+                name="area"
+                maxLength={40}
+                list="table-areas"
+                className="mt-1 h-11 w-full rounded-[10px] border border-line px-3"
+              />
+              <datalist id="table-areas">
+                {areas.map((a) => (
+                  <option key={a} value={a} />
+                ))}
+              </datalist>
+            </label>
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <Button className="h-12" onClick={() => setAdding(false)}>
+                {t("common.cancel")}
+              </Button>
+              <Button type="submit" variant="dark" className="h-12">
+                {t("adminTables.create")}
+              </Button>
+            </div>
+          </form>
+        </Dialog>
+      )}
       {seatFor && (
         <Dialog
           title={`${seatFor.name} · ${t("tables.seatGuests")}`}

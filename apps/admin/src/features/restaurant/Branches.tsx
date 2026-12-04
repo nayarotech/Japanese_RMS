@@ -27,6 +27,7 @@ import { useSession } from "../../lib/session";
 import type { Branch, IssuedInvitation, RestaurantDetail } from "../../lib/types";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { field } from "../../lib/forms";
+import { DEFAULT_TIME_ZONE, TIME_ZONES, useTimeZoneLabel } from "../../lib/timezones";
 
 const CURRENT = new Set(["trial", "active", "past_due", "suspended"]);
 
@@ -119,6 +120,7 @@ function AddBranch({ tenantId, onDone }: { tenantId: string; onDone: () => Promi
   const tw = useTranslations("wizard");
   const tp = useTranslations("plans");
   const tc = useTranslations("common");
+  const tzLabel = useTimeZoneLabel();
   const locale = useLocale();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -135,7 +137,7 @@ function AddBranch({ tenantId, onDone }: { tenantId: string; onDone: () => Promi
         name: s("name"),
         ...(s("address") ? { address: s("address") } : {}),
         ...(s("phone") ? { phone: s("phone") } : {}),
-        timeZone: "Asia/Tokyo",
+        timeZone: s("timeZone") || DEFAULT_TIME_ZONE,
       },
       subscription: { planCode: s("planCode"), status: s("status") },
       ...(ownerEmail ? { owner: { email: ownerEmail } } : {}),
@@ -213,9 +215,22 @@ function AddBranch({ tenantId, onDone }: { tenantId: string; onDone: () => Promi
                 )}
               </Field>
             </div>
-            <Field label={tw("f.address")}>
-              {({ id }) => <TextInput id={id} name="address" maxLength={300} />}
-            </Field>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label={tw("f.address")}>
+                {({ id }) => <TextInput id={id} name="address" maxLength={300} />}
+              </Field>
+              <Field label={tw("f.timeZone")} required>
+                {({ id }) => (
+                  <Select id={id} name="timeZone" defaultValue={DEFAULT_TIME_ZONE}>
+                    {TIME_ZONES.map((tz) => (
+                      <option key={tz} value={tz}>
+                        {tzLabel(tz)}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
+            </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label={tw("f.plan")} required>
                 {({ id }) => (
@@ -268,6 +283,7 @@ export function Branches({ r, reload }: { r: RestaurantDetail; reload: () => Pro
   const t = useTranslations("branches");
   const tp = useTranslations("plans");
   const tf = useTranslations("features");
+  const tzLabel = useTimeZoneLabel();
   const locale = useLocale();
   const { can } = useSession();
   const [planFor, setPlanFor] = useState<Branch | null>(null);
@@ -330,7 +346,7 @@ export function Branches({ r, reload }: { r: RestaurantDetail; reload: () => Pro
                   [t("subscriptionStatus"), <StatusBadge key="s" status={b.subscriptionStatus} />],
                   [t("address"), b.address ?? "—"],
                   [t("phone"), b.phone ?? "—"],
-                  [t("timeZone"), b.timeZone],
+                  [t("timeZone"), tzLabel(b.timeZone)],
                   ...(current?.status === "suspended"
                     ? ([[t("suspendedReason"), current.suspendedReason ?? "—"]] as [
                         string,

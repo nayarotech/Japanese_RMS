@@ -34,6 +34,8 @@ export interface MenuInput {
   schedules: ScheduleWindow[];
   /** Assigned items in display order. */
   itemIds: string[];
+  /** Price of an item on this menu; missing or null = the item's normal price. Keys must be in itemIds. */
+  itemPrices?: Record<string, number | null> | undefined;
 }
 
 export interface MenuAdminView {
@@ -48,6 +50,7 @@ export interface MenuAdminView {
   updatedAt: Date;
   schedules: (ScheduleWindow & { isOvernight: boolean })[];
   itemIds: string[];
+  itemPrices: Record<string, number>;
 }
 
 const toView = (m: StoredMenu): MenuAdminView => ({
@@ -62,6 +65,7 @@ const toView = (m: StoredMenu): MenuAdminView => ({
   updatedAt: m.updatedAt,
   schedules: m.windows,
   itemIds: m.itemIds,
+  itemPrices: m.itemPrices,
 });
 
 export async function listMenus(
@@ -102,6 +106,9 @@ async function validate(tx: Tx, locationId: string, input: MenuInput): Promise<v
   if (problem) throw Errors.unprocessable("invalid_menu_schedule", problem, { problem });
   const unique = new Set(input.itemIds);
   if (unique.size !== input.itemIds.length) throw Errors.validation({ itemIds: "duplicate item" });
+  const stray = Object.keys(input.itemPrices ?? {}).filter((id) => !unique.has(id));
+  if (stray.length > 0)
+    throw Errors.validation({ itemPrices: "price for an item not on this menu" });
   if (unique.size > MAX_ITEMS_PER_MENU)
     throw Errors.validation({ itemIds: `at most ${String(MAX_ITEMS_PER_MENU)} items` });
   if (unique.size > 0) {
@@ -179,6 +186,7 @@ async function replaceChildren(
           menu_id: menuId,
           menu_item_id: itemId,
           display_order: i,
+          price_yen: input.itemPrices?.[itemId] ?? null,
         })),
       )
       .execute();
@@ -195,6 +203,7 @@ function auditSummary(v: {
   displayOrder: number;
   schedules: ScheduleWindow[];
   itemIds: string[];
+  itemPrices?: Record<string, number | null> | undefined;
 }) {
   return {
     nameJa: v.name.ja,
@@ -207,6 +216,10 @@ function auditSummary(v: {
       (w) => `${DAYS[w.dayOfWeek] ?? "?"} ${w.startTime}-${w.endTime}${w.isActive ? "" : " (off)"}`,
     ),
     itemCount: v.itemIds.length,
+    // Own prices on this menu, so price changes show up in the audit trail.
+    itemPrices: Object.fromEntries(
+      Object.entries(v.itemPrices ?? {}).filter(([, p]) => p !== null),
+    ),
   };
 }
 
@@ -219,6 +232,7 @@ function inputSummary(input: MenuInput) {
     displayOrder: input.displayOrder,
     schedules: input.schedules,
     itemIds: input.itemIds,
+    itemPrices: input.itemPrices,
   });
 }
 

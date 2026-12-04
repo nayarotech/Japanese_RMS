@@ -162,6 +162,10 @@ export async function getOnlineOrderContact(tx: Tx, ctx: StaffContext, id: strin
             line1: c.address_line1,
             line2: c.address_line2,
             instructions: c.delivery_instructions,
+            location:
+              c.latitude !== null && c.longitude !== null
+                ? { latitude: c.latitude, longitude: c.longitude }
+                : null,
           }
         : null,
   };

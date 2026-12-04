@@ -64,7 +64,7 @@ export function Sidebar() {
                 <Link
                   href={i.href}
                   aria-current={active ? "page" : undefined}
-                  className={`flex h-16 flex-col items-center justify-center gap-1 rounded-[12px] text-[11px] font-medium ${active ? "bg-brand text-white" : "text-nav-muted hover:text-white"}`}
+                  className={`flex h-16 flex-col items-center justify-center gap-1 rounded-[12px] px-1 text-center text-[11px] leading-tight font-medium ${active ? "bg-brand text-white" : "text-nav-muted hover:text-white"}`}
                 >
                   <span
                     className="nav-icon"
@@ -81,7 +81,7 @@ export function Sidebar() {
       <button
         type="button"
         onClick={() => void logout()}
-        className="mt-auto flex h-16 w-[72px] flex-col items-center justify-center gap-1 rounded-[12px] text-[11px] font-medium text-nav-muted hover:text-white"
+        className="mt-auto flex h-16 w-[72px] flex-col items-center justify-center gap-1 rounded-[12px] px-1 text-center text-[11px] leading-tight font-medium text-nav-muted hover:text-white"
       >
         <span className="nav-icon" style={{ maskImage: "url(/icons/settings.svg)" }} aria-hidden />
         {t("logout")}

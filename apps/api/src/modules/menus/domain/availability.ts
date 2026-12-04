@@ -17,7 +17,7 @@
  */
 import { addLocalDays, localParts, minutesOfDay, zonedToUtc } from "../../../shared/time/zoned.js";
 
-export const MENU_TYPES = ["lunch", "dinner", "all_day", "custom"] as const;
+export const MENU_TYPES = ["breakfast", "lunch", "dinner", "all_day", "custom"] as const;
 export type MenuType = (typeof MENU_TYPES)[number];
 
 export const AVAILABILITY_MODES = ["operating_hours", "scheduled"] as const;

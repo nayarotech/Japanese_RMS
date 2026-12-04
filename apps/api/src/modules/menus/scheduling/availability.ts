@@ -49,6 +49,8 @@ export interface StoredMenu extends MenuDefinition {
   windows: (ScheduleWindow & { isOvernight: boolean })[];
   /** Assigned item ids in display order. */
   itemIds: string[];
+  /** Item id -> price on this menu, for items with their own price here (others use the item's normal price). */
+  itemPrices: Record<string, number>;
 }
 
 /** All menus of a branch (active and inactive) with schedules and ordered assignments. Display order first. */
@@ -71,7 +73,7 @@ export async function loadMenus(tx: Tx, locationId: string): Promise<StoredMenu[
       .execute(),
     tx
       .selectFrom("menu_item_assignments")
-      .select(["menu_id", "menu_item_id"])
+      .select(["menu_id", "menu_item_id", "price_yen"])
       .where("location_id", "=", locationId)
       .orderBy("display_order")
       .orderBy("menu_item_id")
@@ -98,6 +100,11 @@ export async function loadMenus(tx: Tx, locationId: string): Promise<StoredMenu[
         isOvernight: w.is_overnight,
       })),
     itemIds: assignments.filter((a) => a.menu_id === m.id).map((a) => a.menu_item_id),
+    itemPrices: Object.fromEntries(
+      assignments
+        .filter((a) => a.menu_id === m.id && a.price_yen !== null)
+        .map((a) => [a.menu_item_id, a.price_yen as number]),
+    ),
   }));
 }
 
@@ -111,6 +118,8 @@ export interface ResolvedMenu {
   nextAvailableAt: Date | null;
   /** Assigned item ids in menu order (all assignments; callers decide what to expose). */
   itemIds: string[];
+  /** Item id -> price on this menu (only items with their own price here). */
+  itemPrices: Record<string, number>;
 }
 
 export interface ResolvedMenus {
@@ -122,6 +131,19 @@ export interface ResolvedMenus {
   menus: ResolvedMenu[];
   /** Item id -> ids of the AVAILABLE menus it is on (display order). Items absent here cannot be ordered. */
   availableItemMenus: ReadonlyMap<string, readonly string[]>;
+  /** Item id -> its price on each AVAILABLE menu it is on (null = the item's normal price there). */
+  availableItemPrices: ReadonlyMap<string, readonly (number | null)[]>;
+}
+
+/**
+ * The price of an item at the resolved service time: its price on the menus available then (a menu without its own
+ * price for the item uses the normal price). Several menus apply at once -> the lowest, so a customer is never charged
+ * more because menus overlap. Not on any available menu -> the normal price (ordering is refused separately).
+ */
+export function priceAt(resolved: ResolvedMenus, itemId: string, normalPriceYen: number): number {
+  const prices = resolved.availableItemPrices.get(itemId);
+  if (!prices || prices.length === 0) return normalPriceYen;
+  return Math.min(...prices.map((p) => p ?? normalPriceYen));
 }
 
 /** Which menus (and so which items) can be ordered at `time` for this channel. */
@@ -153,15 +175,20 @@ export async function resolveAvailableMenus(
       availableUntil: r?.availableUntil ?? null,
       nextAvailableAt: r?.nextAvailableAt ?? null,
       itemIds: m.itemIds,
+      itemPrices: m.itemPrices,
     };
   });
   const availableItemMenus = new Map<string, string[]>();
+  const availableItemPrices = new Map<string, (number | null)[]>();
   for (const m of menus) {
     if (!m.isAvailable) continue;
     for (const itemId of m.itemIds) {
       const list = availableItemMenus.get(itemId) ?? [];
       list.push(m.id);
       availableItemMenus.set(itemId, list);
+      const prices = availableItemPrices.get(itemId) ?? [];
+      prices.push(m.itemPrices[itemId] ?? null);
+      availableItemPrices.set(itemId, prices);
     }
   }
   return {
@@ -171,6 +198,7 @@ export async function resolveAvailableMenus(
     nextChangeAt: result.nextChangeAt,
     menus,
     availableItemMenus,
+    availableItemPrices,
   };
 }
 
@@ -184,7 +212,7 @@ export async function assertItemsOrderableAt(
   locationId: string,
   itemIds: readonly string[],
   time: MenuTime,
-): Promise<void> {
+): Promise<ResolvedMenus> {
   const resolved = await resolveAvailableMenus(tx, locationId, time);
   const unique = [...new Set(itemIds)];
   const outside = unique.filter((id) => !resolved.availableItemMenus.has(id));
@@ -199,6 +227,7 @@ export async function assertItemsOrderableAt(
       },
     );
   }
+  return resolved;
 }
 
 /**

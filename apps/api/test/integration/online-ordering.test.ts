@@ -380,10 +380,20 @@ describe("delivery eligibility, fees and minimums are decided by the server", ()
       expect(res.status).toBe(503);
       expect(res.body.error.code).toBe("geocoding_unavailable");
       const noProvider = storefront(none.app, S.storeToken!);
-      expect((await noProvider.store()).body.delivery).toBeNull();
+      // Delivery stays offered: a map-pin address needs no geocoder. A postal-only address still fails closed.
+      expect((await noProvider.store()).body.delivery).not.toBeNull();
       expect((await noProvider.submit(body("150-0002"))).body.error.code).toBe(
         "delivery_unavailable",
       );
+      const pin = (latitude: number, longitude: number) => ({
+        ...body("150-0002"),
+        address: { location: { latitude, longitude }, line1: "Blue gate next to the park" },
+      });
+      const far = await noProvider.submit(pin(35.75, 139.7004)); // ~10 km north
+      expect(far.status).toBe(422);
+      expect(far.body.error.code).toBe("outside_delivery_area");
+      const near = await noProvider.submit(pin(35.6601, 139.7004));
+      expect(near.status).toBe(201);
       // Pickup keeps working without a geocoder.
       expect((await noProvider.store()).body.pickup).not.toBeNull();
     } finally {
