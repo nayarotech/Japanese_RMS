@@ -71,6 +71,7 @@ async function sellOne(page: Page, tableName: string): Promise<string> {
 async function openSettings(page: Page, branch?: string) {
   await rmsLogin(page, ownerEmail, OWNER_PASSWORD, branch);
   await expect(page).toHaveURL(/\/tables/);
+  await page.getByRole("link", { name: "管理", exact: true }).click();
   await page.getByRole("link", { name: "設定", exact: true }).click();
   await expect(page.getByRole("heading", { name: "設定", exact: true })).toBeVisible();
 }
@@ -251,6 +252,7 @@ test("a cashier cannot open or change settings, even through the API", async ({
   const owner = await browser.newPage();
   await rmsLogin(owner, ownerEmail, OWNER_PASSWORD);
   await expect(owner).toHaveURL(/\/tables/);
+  await owner.getByRole("link", { name: "管理", exact: true }).click();
   await owner.getByRole("link", { name: "スタッフ", exact: true }).click();
   const email = `cashier-${tenantId.slice(0, 6)}@settings-e2e.example.test`;
   const link = await inviteStaff(owner, email, "レジ 花子", "レジ担当");

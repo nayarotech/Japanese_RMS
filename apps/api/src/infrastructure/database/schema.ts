@@ -112,6 +112,8 @@ export interface LocationsTable {
   receipt_show_phone: Generated<boolean>;
   settings_updated_at: NullableTimestamp;
   settings_updated_by: ColumnType<string | null, string | null | undefined, string | null>;
+  /** Business-day close (2026120501): the change fund a business day normally starts with (prefill only). */
+  default_opening_float_yen: Generated<number>;
 }
 /** Weekly opening periods of a branch (2026120401). Not menu availability, not online-ordering hours. */
 export interface LocationOperatingHoursTable {
@@ -739,6 +741,71 @@ export interface PasswordResetTokensTable {
   created_at: Generated<Date>;
 }
 
+// ---------------------------------------------------------------- business-day close (2026120501)
+/** PostgreSQL `date`: always read with to_char(...,'YYYY-MM-DD'); written as "YYYY-MM-DD". */
+type DateText = ColumnType<string, string, never>;
+/** PostgreSQL `bigint`: node-postgres returns a string; convert with Number() (yen totals stay far below 2^53). */
+type BigintYen = ColumnType<string, number, never>;
+export type BusinessDayStatus = "open" | "closed";
+export interface BusinessDaysTable {
+  id: Generated<string>;
+  tenant_id: string;
+  location_id: string;
+  business_date: DateText;
+  status: ColumnType<BusinessDayStatus, BusinessDayStatus | undefined, BusinessDayStatus>;
+  close_count: ColumnType<number, number | undefined, number>;
+  version: ColumnType<number, number | undefined, number>;
+  created_at: Generated<Date>;
+  updated_at: ColumnType<Date, Date | undefined, Date>;
+}
+/** Append-only (UPDATE/DELETE revoked from the runtime role). */
+export interface CashMovementsTable {
+  id: Generated<string>;
+  tenant_id: string;
+  location_id: string;
+  business_day_id: string;
+  kind: "opening_float";
+  amount_yen: number;
+  supersedes_id: string | null;
+  reason: string | null;
+  recorded_by: string;
+  recorded_at: Generated<Date>;
+}
+/** Immutable closing records (UPDATE/DELETE revoked from the runtime role). */
+export interface BusinessDayClosesTable {
+  id: Generated<string>;
+  tenant_id: string;
+  location_id: string;
+  business_day_id: string;
+  business_date: DateText;
+  close_no: number;
+  window_start: Timestamp;
+  window_end: Timestamp;
+  gross_sales_yen: BigintYen;
+  tax_total_yen: BigintYen;
+  transaction_count: number;
+  opening_float_yen: number;
+  cash_sales_yen: BigintYen;
+  expected_cash_yen: BigintYen;
+  counted_cash_yen: BigintYen;
+  discrepancy_yen: BigintYen;
+  discrepancy_reason: string | null;
+  report: Json<Record<string, unknown>>;
+  closed_by: string;
+  closed_at: Generated<Date>;
+}
+/** Immutable reopen records (UPDATE/DELETE revoked from the runtime role). */
+export interface BusinessDayReopensTable {
+  id: Generated<string>;
+  tenant_id: string;
+  location_id: string;
+  business_day_id: string;
+  close_id: string;
+  reason: string;
+  reopened_by: string;
+  reopened_at: Generated<Date>;
+}
+
 export interface Database {
   brands: BrandsTable;
   brand_domains: BrandDomainsTable;
@@ -783,6 +850,10 @@ export interface Database {
   location_operating_hours: LocationOperatingHoursTable;
   location_special_days: LocationSpecialDaysTable;
   location_special_day_hours: LocationSpecialDayHoursTable;
+  business_days: BusinessDaysTable;
+  cash_movements: CashMovementsTable;
+  business_day_closes: BusinessDayClosesTable;
+  business_day_reopens: BusinessDayReopensTable;
   delivery_fee_tiers: DeliveryFeeTiersTable;
   online_store_links: OnlineStoreLinksTable;
   online_orders: OnlineOrdersTable;

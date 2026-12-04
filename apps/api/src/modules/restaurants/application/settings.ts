@@ -6,9 +6,10 @@
  *   console, protected by the same `tenants.version`, so a stale save on either side is refused, never overwritten.
  *   Restaurant-wide: only an owner of EVERY branch of the restaurant may change it. Status, plan, brand, ids and
  *   FORRES's internal notes are never writable (or readable) here.
- * - Branch information (`locations`: name, address, phone) and operational preferences (QR ordering on/off), receipt
- *   display, opening hours and special days: always the branch of the CURRENT session (chosen at sign-in). There is
- *   no branch id in these requests, so a guessed id cannot reach another branch.
+ * - Branch information (`locations`: name, address, phone) and operational preferences (QR ordering on/off, default
+ *   opening cash for the day close), receipt display, opening hours and special days: always the branch of the
+ *   CURRENT session (chosen at sign-in). There is no branch id in these requests, so a guessed id cannot reach another
+ *   branch.
  * - Time zone, tax mode (prices incl./excl. tax) and rounding are READ-ONLY: changing them alters calculations and
  *   schedules and is pending FORRES/accountant approval. Tax rates: standard/reduced cannot be changed or removed;
  *   an owner may add a rate (no duplicates) and remove an UNUSED custom rate. Rates are never edited in place, and
@@ -81,6 +82,7 @@ export const BranchInput = z
     address: text(1, 300).nullish(),
     phone: phone.nullish(),
     qrOrderingEnabled: z.boolean().optional(),
+    defaultOpeningFloatYen: z.int().min(0).max(10_000_000).optional(),
   })
   .refine(atLeastOneChange, "at least one field to change");
 
@@ -346,6 +348,7 @@ export async function getSettings(deps: AppDeps, ctx: StaffContext) {
       preferences: {
         qrOrderingEnabled: branch.qr_ordering_enabled,
         qrOrderingEntitled: entitlements.features.has("table_qr_ordering"),
+        defaultOpeningFloatYen: branch.default_opening_float_yen,
         version: branch.version,
       },
       hours: {
@@ -457,12 +460,12 @@ export async function updateBranch(
     if (current.version !== input.version) throw conflict(current.version);
     const before: Record<string, unknown> = {};
     const after: Record<string, unknown> = {};
-    const set: Record<string, string | boolean | null> = {};
+    const set: Record<string, string | boolean | number | null> = {};
     const change = (field: string, column: string, prev: unknown, next: unknown) => {
       if (next === undefined || prev === next) return;
       before[field] = prev;
       after[field] = next;
-      set[column] = next as string | boolean | null;
+      set[column] = next as string | boolean | number | null;
     };
     change("name", "name", current.name, input.name);
     change("address", "address", current.address, input.address === "" ? null : input.address);
@@ -472,6 +475,12 @@ export async function updateBranch(
       "qr_ordering_enabled",
       current.qr_ordering_enabled,
       input.qrOrderingEnabled,
+    );
+    change(
+      "defaultOpeningFloatYen",
+      "default_opening_float_yen",
+      current.default_opening_float_yen,
+      input.defaultOpeningFloatYen,
     );
     const changed = Object.keys(after);
     if (changed.length === 0) return { version: current.version, changed };
@@ -493,8 +502,9 @@ export async function updateBranch(
       .where("version", "=", input.version)
       .returning("version")
       .executeTakeFirstOrThrow();
-    const prefs = changed.filter((f) => f === "qrOrderingEnabled");
-    const info = changed.filter((f) => f !== "qrOrderingEnabled");
+    const PREFERENCES = new Set(["qrOrderingEnabled", "defaultOpeningFloatYen"]);
+    const prefs = changed.filter((f) => PREFERENCES.has(f));
+    const info = changed.filter((f) => !PREFERENCES.has(f));
     const pick = (o: Record<string, unknown>, keys: string[]) =>
       Object.fromEntries(keys.map((k) => [k, o[k]]));
     if (info.length)

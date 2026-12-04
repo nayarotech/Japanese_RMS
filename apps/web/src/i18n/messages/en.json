@@ -31,12 +31,16 @@
     "tableQr": "Table QR",
     "logout": "Sign out",
     "main": "Main menu",
-    "online": "Online",
+    "online": "Online orders",
     "storefront": "Storefront",
     "menus": "Menus & Times",
     "staff": "Staff",
     "branch": "Current branch: {name}",
-    "settings": "Settings"
+    "settings": "Settings",
+    "sales": "Sales & Close",
+    "manage": "Manage",
+    "manageTabs": "Manage menu",
+    "noAccess": "Your role cannot open this screen. Ask the owner if you need access."
   },
   "auth": {
     "title": "Staff sign in",
@@ -323,7 +327,8 @@
     "total": "Total (tax incl.)",
     "remove": "Remove",
     "notFound": "This QR code is not valid. Please ask the staff.",
-    "separateRequest": "Different request for one"
+    "separateRequest": "Different request for one",
+    "dayClosed": "We are not taking orders right now. Please ask a member of staff."
   },
   "errors": {
     "generic": "Something went wrong. Please try again.",
@@ -332,7 +337,8 @@
     "network": "Connection problem. Please check the network.",
     "conflict": "This was changed by someone else. The screen has been refreshed.",
     "notFound": "Not found.",
-    "online_handover_required": "Online orders are handed over from the Online screen."
+    "online_handover_required": "Online orders are handed over from the Online screen.",
+    "businessDayClosed": "This business day is closed, so nothing can be changed. The owner must reopen it."
   },
   "onlineStatus": {
     "pending_acceptance": "Awaiting acceptance",
@@ -587,7 +593,8 @@
     "rate_limited": "Too many attempts. Please wait a few minutes.",
     "validation_failed": "Please check the highlighted information.",
     "store_busy": "The store is very busy. Please try again shortly.",
-    "item_not_available_at_time": "Some dishes are no longer available for the selected ordering time. Remove them or choose something else."
+    "item_not_available_at_time": "Some dishes are no longer available for the selected ordering time. Remove them or choose something else.",
+    "business_day_closed": "Ordering for that time has closed. Please choose another time."
   },
   "customer": {
     "addToOrder": "Add to order",
@@ -1177,7 +1184,9 @@
       "on": "On",
       "off": "Off",
       "storefrontLink": "Logo, photos and description: Storefront settings",
-      "onlineHoursNote": "Online ordering hours and delivery settings are on the Online screen."
+      "onlineHoursNote": "Online ordering hours and delivery settings are on the Online screen.",
+      "floatTitle": "Default opening float",
+      "floatHelp": "Shown first each day when the opening float is confirmed. The actual amount is confirmed every day."
     }
   },
   "places": {
@@ -1193,5 +1202,165 @@
       "denied": "Location permission was denied. Allow it in your browser settings, or search / drag the pin.",
       "unavailable": "Could not get your location. Search or drag the pin instead."
     }
+  },
+  "sales": {
+    "title": "Sales & Close",
+    "businessDay": "Business day",
+    "prevDay": "Previous business day",
+    "nextDay": "Next business day",
+    "today": "Today",
+    "pickDate": "Choose a date",
+    "recentDays": "Recent business days",
+    "statusOpen": "Open",
+    "statusClosed": "Closed",
+    "preliminary": "Preliminary (not closed)",
+    "preliminaryNote": "Figures as of {time}. They can still change until the day is closed.",
+    "closedNote": "Record as closed by {name} at {time}. This record cannot be changed.",
+    "window": "Covers {start} – {end}",
+    "refresh": "Refresh",
+    "viewOnly": "View only. A manager or the owner closes the day.",
+    "future": "This business day has not started yet.",
+    "summary": {
+      "title": "Sales",
+      "gross": "Gross sales (incl. tax)",
+      "net": "Sales excl. tax",
+      "tax": "Consumption tax",
+      "transactions": "Transactions",
+      "receipts": "Receipts issued",
+      "average": "Average per transaction",
+      "collectedNote": "Only money collected is counted. Unpaid orders are not included.",
+      "taxIncl": "Tax-inclusive prices",
+      "taxExcl": "Tax added at checkout",
+      "taxMixed": "Mixed tax modes"
+    },
+    "count": "{count, plural, one {# transaction} other {# transactions}}",
+    "taxByRate": {
+      "title": "By tax rate",
+      "rate": "Rate",
+      "rateValue": "{rate}%",
+      "incl": "Incl. tax",
+      "excl": "Excl. tax",
+      "tax": "Tax",
+      "empty": "No sales yet."
+    },
+    "channels": {
+      "title": "By channel",
+      "dineIn": "Dine-in",
+      "pickup": "Pickup",
+      "delivery": "Delivery"
+    },
+    "methods": {
+      "title": "By payment method",
+      "cash": "Cash"
+    },
+    "voids": {
+      "title": "Voids & cancellations",
+      "items": "Voided items (dine-in)",
+      "itemsDetail": "{lines} lines · {qty} items",
+      "online": "Cancelled or declined online orders",
+      "refundRequired": "Refund required",
+      "refundNote": "Paid and then cancelled. The money is included in expected cash. Refunds will be handled in a later release.",
+      "note": "Voids and cancellations are never counted as sales."
+    },
+    "outstanding": {
+      "title": "Unsettled transactions",
+      "none": "No unsettled transactions.",
+      "blocking": "{count, plural, one {# transaction is} other {# transactions are}} not settled. Settle or complete them before closing.",
+      "uncollected": "Not yet collected",
+      "table": "{name} · slip {slip}",
+      "openedAt": "Opened {time}",
+      "earlier": "From an earlier day",
+      "online": "Online order #{no}",
+      "scheduledFor": "Due {time}",
+      "openBill": "Open bill",
+      "openOnline": "Go to online orders"
+    },
+    "cash": {
+      "title": "Cash drawer",
+      "openingFloat": "Opening float",
+      "cashSales": "Cash sales",
+      "expected": "Expected cash",
+      "expectedHelp": "Opening float + cash sales",
+      "counted": "Counted cash",
+      "discrepancy": "Over / short",
+      "over": "Over",
+      "short": "Short",
+      "even": "Balanced",
+      "notConfirmed": "Not confirmed"
+    },
+    "float": {
+      "title": "Opening float",
+      "help": "The change put in the drawer at opening. It must be confirmed before closing.",
+      "prefilled": "Showing the branch default of {amount}.",
+      "amount": "Amount",
+      "confirm": "Confirm amount",
+      "confirmedBy": "{name} · {time}",
+      "correct": "Correct",
+      "correctTitle": "Correct the opening float",
+      "correctHelp": "The correction is recorded and the previous amount is kept.",
+      "newAmount": "Correct amount",
+      "reason": "Reason for the correction",
+      "reasonRequired": "Enter a reason for the correction.",
+      "save": "Record correction",
+      "history": "Correction history",
+      "historyRow": "{amount} ({name} · {time})",
+      "waiting": "Waiting for a manager or the owner to confirm.",
+      "saved": "Opening float recorded.",
+      "changed": "Someone else changed the opening float. Showing the latest."
+    },
+    "close": {
+      "start": "Start closing",
+      "title": "Close {date}",
+      "step": "Step {n} of 4",
+      "steps": {
+        "review": "Review",
+        "count": "Count cash",
+        "difference": "Over / short",
+        "confirm": "Confirm"
+      },
+      "blocked": "Cannot close yet",
+      "needFloat": "Confirm the opening float first.",
+      "integrity": "{count, plural, one {# payment does} other {# payments do}} not match the recorded totals. Contact support before closing.",
+      "reviewIntro": "Check the figures for this business day.",
+      "countIntro": "Count all the cash in the drawer and enter the total.",
+      "countedLabel": "Cash counted",
+      "byDenomination": "Count by denomination",
+      "pieces": "Number of {value}",
+      "denominationTotal": "Denomination total",
+      "reason": "Reason for the difference",
+      "reasonHelp": "Required when the cash is over or short.",
+      "reasonPlaceholder": "e.g. wrong change given",
+      "reasonRequired": "Enter a reason for the difference.",
+      "confirmIntro": "Once closed, no transactions can be added or changed for this day. Only the owner can reopen it.",
+      "next": "Next",
+      "submit": "Close the day",
+      "done": "Day closed",
+      "doneDetail": "Recorded at {time}.",
+      "reportChanged": "The figures changed while you were closing. Review the latest figures.",
+      "alreadyClosed": "This business day is already closed."
+    },
+    "closed": {
+      "title": "Close record",
+      "closeNo": "Close #{no}",
+      "by": "{name} · {time}",
+      "reopened": "Reopened by {name} at {time} — reason: {reason}",
+      "reasonLabel": "Reason: {reason}",
+      "history": "Close history",
+      "locked": "A closed business day cannot be changed.",
+      "gross": "Gross sales"
+    },
+    "reopen": {
+      "button": "Reopen day",
+      "title": "Reopen business day",
+      "warning": "Reopening lets this day's transactions be changed again. Earlier close records are kept, and the reopen is recorded in the audit log.",
+      "reason": "Reason for reopening",
+      "password": "Your password (to confirm it is you)",
+      "submit": "Reopen",
+      "wrongPassword": "The password is not correct.",
+      "tooMany": "Too many attempts. Try again later.",
+      "done": "Business day reopened.",
+      "changed": "This business day was changed by someone else. Showing the latest."
+    },
+    "unclosedDays": "Not closed yet"
   }
 }

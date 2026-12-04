@@ -26,17 +26,21 @@
     "order": "注文",
     "checkout": "会計",
     "kitchen": "キッチン",
-    "floor": "ホール",
+    "floor": "フロア",
     "menu": "メニュー",
     "tableQr": "テーブルQR",
     "logout": "ログアウト",
     "main": "メインメニュー",
-    "online": "ネット注文",
+    "online": "オンライン注文",
     "storefront": "店舗ページ",
     "menus": "メニュー・時間帯",
     "staff": "スタッフ",
     "branch": "現在の店舗: {name}",
-    "settings": "設定"
+    "settings": "設定",
+    "sales": "売上・締め",
+    "manage": "管理",
+    "manageTabs": "管理メニュー",
+    "noAccess": "この画面を開く権限がありません。必要な場合はオーナーにご相談ください。"
   },
   "auth": {
     "title": "スタッフログイン",
@@ -323,7 +327,8 @@
     "total": "合計（税込）",
     "remove": "削除",
     "notFound": "このQRコードは無効です。スタッフにお声がけください。",
-    "separateRequest": "1つだけ別の要望にする"
+    "separateRequest": "1つだけ別の要望にする",
+    "dayClosed": "ただいまご注文を受け付けていません。スタッフにお声がけください。"
   },
   "errors": {
     "generic": "エラーが発生しました。もう一度お試しください。",
@@ -332,7 +337,8 @@
     "network": "通信エラーです。ネットワークをご確認ください。",
     "conflict": "他のスタッフが変更しました。画面を更新しました。",
     "notFound": "見つかりません。",
-    "online_handover_required": "ネット注文の受け渡しはネット注文画面から行ってください。"
+    "online_handover_required": "ネット注文の受け渡しはネット注文画面から行ってください。",
+    "businessDayClosed": "この営業日は締め済みのため変更できません。オーナーが再開する必要があります。"
   },
   "onlineStatus": {
     "pending_acceptance": "承認待ち",
@@ -587,7 +593,8 @@
     "rate_limited": "操作が多すぎます。数分後にお試しください。",
     "validation_failed": "入力内容をご確認ください。",
     "store_busy": "ただいま大変混み合っています。しばらくしてからお試しください。",
-    "item_not_available_at_time": "選択した時間帯にはご注文いただけない料理があります。削除するか別の料理をお選びください。"
+    "item_not_available_at_time": "選択した時間帯にはご注文いただけない料理があります。削除するか別の料理をお選びください。",
+    "business_day_closed": "その時間帯のご注文受付は終了しました。別の時間をお選びください。"
   },
   "customer": {
     "addToOrder": "注文に追加",
@@ -1177,7 +1184,9 @@
       "on": "オン",
       "off": "オフ",
       "storefrontLink": "ロゴ・写真・紹介文: 店舗ページの設定",
-      "onlineHoursNote": "ネット注文の受付時間と配達の設定は「ネット注文」画面にあります。"
+      "onlineHoursNote": "ネット注文の受付時間と配達の設定は「ネット注文」画面にあります。",
+      "floatTitle": "釣銭準備金の標準額",
+      "floatHelp": "毎日、釣銭準備金を確認するときに最初に表示される金額です。実際の金額はその日ごとに確認します。"
     }
   },
   "places": {
@@ -1193,5 +1202,165 @@
       "denied": "位置情報の利用が許可されていません。ブラウザの設定で許可するか、検索・ピンで指定してください。",
       "unavailable": "現在地を取得できませんでした。検索するかピンを動かしてください。"
     }
+  },
+  "sales": {
+    "title": "売上・締め",
+    "businessDay": "営業日",
+    "prevDay": "前の営業日",
+    "nextDay": "次の営業日",
+    "today": "今日",
+    "pickDate": "日付を選ぶ",
+    "recentDays": "最近の営業日",
+    "statusOpen": "営業中",
+    "statusClosed": "締め済み",
+    "preliminary": "速報（未確定）",
+    "preliminaryNote": "{time}時点の集計です。締めるまでは数字が変わることがあります。",
+    "closedNote": "{name}が{time}に締めた時点の記録です。この記録は変更されません。",
+    "window": "集計期間 {start} 〜 {end}",
+    "refresh": "最新にする",
+    "viewOnly": "閲覧のみです。締め処理は店長またはオーナーが行います。",
+    "future": "まだ始まっていない営業日です。",
+    "summary": {
+      "title": "売上",
+      "gross": "売上合計（税込）",
+      "net": "税抜売上",
+      "tax": "消費税",
+      "transactions": "会計件数",
+      "receipts": "レシート発行",
+      "average": "会計単価",
+      "collectedNote": "受け取った代金だけを集計しています。未会計の注文は含みません。",
+      "taxIncl": "内税",
+      "taxExcl": "外税",
+      "taxMixed": "内税・外税が混在"
+    },
+    "count": "{count}件",
+    "taxByRate": {
+      "title": "税率別",
+      "rate": "税率",
+      "rateValue": "{rate}%",
+      "incl": "税込",
+      "excl": "税抜",
+      "tax": "消費税",
+      "empty": "まだ売上はありません。"
+    },
+    "channels": {
+      "title": "販売区分",
+      "dineIn": "店内",
+      "pickup": "お持ち帰り",
+      "delivery": "配達"
+    },
+    "methods": {
+      "title": "支払方法",
+      "cash": "現金"
+    },
+    "voids": {
+      "title": "取消・キャンセル",
+      "items": "取消した品目（店内）",
+      "itemsDetail": "{lines}行・{qty}点",
+      "online": "キャンセル・受付不可のオンライン注文",
+      "refundRequired": "要返金",
+      "refundNote": "支払い後にキャンセルされた注文です。代金は理論在高に含まれています。返金の処理は今後対応予定です。",
+      "note": "取消・キャンセルの金額は売上に含まれません。"
+    },
+    "outstanding": {
+      "title": "未精算の取引",
+      "none": "未精算の取引はありません。",
+      "blocking": "未精算の取引が{count}件あります。すべて会計または完了してから締めてください。",
+      "uncollected": "未回収",
+      "table": "{name}・伝票 {slip}",
+      "openedAt": "{time} 開始",
+      "earlier": "前の営業日から",
+      "online": "オンライン注文 #{no}",
+      "scheduledFor": "{time} 予定",
+      "openBill": "伝票を開く",
+      "openOnline": "オンライン注文へ"
+    },
+    "cash": {
+      "title": "レジ現金",
+      "openingFloat": "釣銭準備金",
+      "cashSales": "現金売上",
+      "expected": "理論在高",
+      "expectedHelp": "釣銭準備金 + 現金売上",
+      "counted": "実在高",
+      "discrepancy": "過不足",
+      "over": "過剰",
+      "short": "不足",
+      "even": "過不足なし",
+      "notConfirmed": "未確認"
+    },
+    "float": {
+      "title": "釣銭準備金",
+      "help": "営業開始時にレジに入れた釣り銭の金額です。締める前に確認が必要です。",
+      "prefilled": "店舗の標準額 {amount} を表示しています。",
+      "amount": "金額",
+      "confirm": "この金額で確認",
+      "confirmedBy": "{name}・{time}",
+      "correct": "訂正する",
+      "correctTitle": "釣銭準備金の訂正",
+      "correctHelp": "訂正は記録に残り、前の金額も保存されます。",
+      "newAmount": "正しい金額",
+      "reason": "訂正の理由",
+      "reasonRequired": "訂正の理由を入力してください。",
+      "save": "訂正を記録",
+      "history": "訂正の履歴",
+      "historyRow": "{amount}（{name}・{time}）",
+      "waiting": "店長またはオーナーの確認待ちです。",
+      "saved": "釣銭準備金を記録しました。",
+      "changed": "他のスタッフが釣銭準備金を変更しました。最新の内容を表示しています。"
+    },
+    "close": {
+      "start": "締め処理を始める",
+      "title": "{date}の締め",
+      "step": "ステップ {n}/4",
+      "steps": {
+        "review": "確認",
+        "count": "現金を数える",
+        "difference": "過不足",
+        "confirm": "確定"
+      },
+      "blocked": "まだ締められません",
+      "needFloat": "先に釣銭準備金を確認してください。",
+      "integrity": "記録された合計と一致しない支払いが{count}件あります。締める前にサポートへご連絡ください。",
+      "reviewIntro": "この営業日の数字を確認してください。",
+      "countIntro": "レジの現金をすべて数えて、合計を入力してください。",
+      "countedLabel": "数えた現金（実在高）",
+      "byDenomination": "金種ごとに数える",
+      "pieces": "{value}の枚数",
+      "denominationTotal": "金種の合計",
+      "reason": "過不足の理由",
+      "reasonHelp": "過不足があるときは理由が必要です。",
+      "reasonPlaceholder": "例: お釣りの渡し間違い",
+      "reasonRequired": "過不足の理由を入力してください。",
+      "confirmIntro": "確定すると、この営業日の取引は追加・変更できなくなります。再開できるのはオーナーだけです。",
+      "next": "次へ",
+      "submit": "締めを確定",
+      "done": "締めが完了しました",
+      "doneDetail": "{time}に記録しました。",
+      "reportChanged": "締めの途中で数字が変わりました。最新の数字で確認し直してください。",
+      "alreadyClosed": "この営業日はすでに締められています。"
+    },
+    "closed": {
+      "title": "締めの記録",
+      "closeNo": "{no}回目の締め",
+      "by": "{name}・{time}",
+      "reopened": "{name}が{time}に再開 — 理由: {reason}",
+      "reasonLabel": "理由: {reason}",
+      "history": "締めの履歴",
+      "locked": "締め済みの営業日は変更できません。",
+      "gross": "売上合計"
+    },
+    "reopen": {
+      "button": "営業日を再開",
+      "title": "営業日の再開",
+      "warning": "再開すると、この営業日の取引を変更できるようになります。これまでの締めの記録は残り、再開は監査ログに記録されます。",
+      "reason": "再開の理由",
+      "password": "あなたのパスワード（本人確認）",
+      "submit": "再開する",
+      "wrongPassword": "パスワードが正しくありません。",
+      "tooMany": "試行回数が多すぎます。しばらくしてからお試しください。",
+      "done": "営業日を再開しました。",
+      "changed": "この営業日は別の操作で更新されました。最新の内容を表示しています。"
+    },
+    "unclosedDays": "未締めの営業日"
   }
 }

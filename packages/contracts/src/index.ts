@@ -906,7 +906,13 @@ export interface RestaurantSettingsResponse {
     timeZone: string;
     version: number;
   };
-  preferences: { qrOrderingEnabled: boolean; qrOrderingEntitled: boolean; version: number };
+  preferences: {
+    qrOrderingEnabled: boolean;
+    qrOrderingEntitled: boolean;
+    /** Change fund a business day normally starts with: prefills the opening-cash confirmation (Sales & Close). */
+    defaultOpeningFloatYen: number;
+    version: number;
+  };
   hours: {
     weekly: WeeklyOpeningPeriodDto[];
     version: number;
@@ -931,4 +937,140 @@ export interface RestaurantSettingsResponse {
     showPhone: boolean;
     version: number;
   };
+}
+
+// ---------------------------------------------------------------- sales & business-day close (Phase 3B.1)
+
+/**
+ * Money is integer yen. All totals come from FROZEN snapshots (payments, receipts, online orders): the report never
+ * recalculates tax. "Collected" = completed payments whose time falls in the business day; unpaid work is listed
+ * separately under `outstanding` and is never counted as sales.
+ */
+export interface SalesAmountDto {
+  count: number;
+  amountYen: number;
+}
+
+export interface TaxRateTotalsDto {
+  rateBp: number;
+  /** Sales at this rate including tax / excluding tax, and the tax, summed from each transaction's frozen breakdown. */
+  salesInclTaxYen: number;
+  salesExclTaxYen: number;
+  taxYen: number;
+}
+
+export interface OutstandingTableDto {
+  tableSessionId: string;
+  tableName: string;
+  slipNo: number;
+  status: string;
+  openedAt: string;
+  /** Current bill (unpaid). */
+  totalYen: number;
+}
+
+export interface OutstandingOnlineOrderDto {
+  onlineOrderId: string;
+  orderNo: number;
+  fulfillmentType: "pickup" | "delivery";
+  status: string;
+  paymentStatus: string;
+  scheduledFor: string;
+  totalYen: number;
+}
+
+export interface CashEntryDto {
+  id: string;
+  kind: "opening_float";
+  amountYen: number;
+  reason: string | null;
+  supersedesId: string | null;
+  recordedBy: string;
+  recordedAt: string;
+}
+
+export interface DailySalesReportDto {
+  businessDate: string;
+  timeZone: string;
+  /** "HH:MM": the business day runs from this local time to the same time the next day. */
+  cutoff: string;
+  window: { start: string; end: string };
+  generatedAt: string;
+  /** Tax mode of the day's transactions (null = no sales; "mixed" if the setting changed during the day). */
+  pricesIncludeTax: boolean | "mixed" | null;
+  sales: {
+    /** Collected, including tax. */
+    grossYen: number;
+    taxYen: number;
+    /** Collected, excluding tax (gross minus tax). */
+    netYen: number;
+    transactionCount: number;
+    /** Dine-in receipts issued (online payments have no receipt yet). */
+    receiptCount: number;
+    /** Gross / transactions, rounded down to whole yen (0 when there were none). */
+    averageYen: number;
+  };
+  taxByRate: TaxRateTotalsDto[];
+  channels: { dineIn: SalesAmountDto; pickup: SalesAmountDto; delivery: SalesAmountDto };
+  paymentMethods: (SalesAmountDto & { method: string })[];
+  /** Dine-in lines voided during the day (removed from bills before payment; never part of sales). */
+  voids: { lineCount: number; quantity: number; amountYen: number };
+  /** Online orders scheduled for the day that were rejected or cancelled (never part of sales). */
+  onlineCancellations: SalesAmountDto & {
+    /** Paid, then cancelled: cash still to be returned (refunds are a later phase). Included in collected cash. */
+    refundRequired: OutstandingOnlineOrderDto[];
+  };
+  /**
+   * Unfinished work that belongs to the day (or earlier): blocks the close until resolved. Online orders include paid
+   * ones still waiting for handover/delivery (a later cancellation would change the day); `amountYen` counts only
+   * money not collected yet.
+   */
+  outstanding: {
+    tables: OutstandingTableDto[];
+    onlineOrders: OutstandingOnlineOrderDto[];
+    count: number;
+    amountYen: number;
+  };
+  cash: {
+    /** Confirmed opening float (null = not confirmed yet). */
+    openingFloatYen: number | null;
+    openingFloat: CashEntryDto | null;
+    /** Cash payments collected (amount due; change given back is already netted out). */
+    cashSalesYen: number;
+    /** Opening float + cash sales (+ future cash in/out entries). */
+    expectedYen: number;
+  };
+  /** Snapshot consistency (each payment equals its frozen breakdown). Non-zero blocks the close. */
+  integrityIssues: number;
+}
+
+export interface BusinessDayCloseDto {
+  id: string;
+  closeNo: number;
+  closedAt: string;
+  closedBy: string;
+  openingFloatYen: number;
+  expectedCashYen: number;
+  countedCashYen: number;
+  /** Counted minus expected: positive = more cash than expected (過剰), negative = short (不足). */
+  discrepancyYen: number;
+  discrepancyReason: string | null;
+  grossSalesYen: number;
+  reopened: { at: string; by: string; reason: string } | null;
+}
+
+export interface DailySalesViewDto {
+  businessDate: string;
+  /** The branch's current business date. */
+  today: string;
+  status: "open" | "closed";
+  /** Live figures for an open day; the immutable snapshot of the latest close for a closed day. */
+  report: DailySalesReportDto;
+  defaultOpeningFloatYen: number;
+  /** Every opening-cash entry of the day, oldest first (corrections included). */
+  cashEntries: CashEntryDto[];
+  /** Every close of the day, oldest first (a reopened close keeps its record). */
+  closes: BusinessDayCloseDto[];
+  recentDays: { businessDate: string; status: "open" | "closed"; closeCount: number }[];
+  permissions: { canClose: boolean; canReopen: boolean };
 }

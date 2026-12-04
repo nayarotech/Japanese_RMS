@@ -13,6 +13,7 @@ import { getTenantBrand } from "../branding/index.js";
 import { getBill } from "../orders/index.js";
 import { revokeGuestSessionsForTableSession } from "../qr-ordering/index.js";
 import { getLocationSettings } from "../restaurants/index.js";
+import { assertBusinessDayOpen } from "../reporting/business-day-guard.js";
 import { closeLockedSession, lockSession } from "../tables/index.js";
 
 export const MAX_CASH_RECEIVED_YEN = 10_000_000;
@@ -44,6 +45,8 @@ export async function checkoutCash(
   const session = await lockSession(tx, ctx.locationId, tableSessionId);
   if (session.status === "closed")
     throw Errors.conflict("session_closed", "This table session is already settled");
+  // A payment belongs to the business day of its time: never to a day that is already closed.
+  await assertBusinessDayOpen(tx, ctx);
 
   const bill = await getBill(tx, ctx.locationId, tableSessionId);
   if (bill.lines.length === 0 || bill.totalYen <= 0) {
@@ -230,6 +233,7 @@ export async function recordOrderCashPayment(
     });
   }
   const changeYen = input.amountReceivedYen - input.amountDueYen;
+  await assertBusinessDayOpen(tx, ctx);
   let paymentId: string;
   try {
     const row = await tx

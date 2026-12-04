@@ -84,10 +84,13 @@ export function Dialog({
   title,
   children,
   onClose,
+  wide = false,
 }: {
   title: string;
   children: ReactNode;
   onClose: () => void;
+  /** Wider panel for multi-step flows (still a bottom sheet on phones). */
+  wide?: boolean;
 }) {
   return (
     <div
@@ -98,7 +101,7 @@ export function Dialog({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-[16px] bg-white p-5 shadow-xl"
+        className={`max-h-[calc(100dvh-2rem)] w-full ${wide ? "max-w-xl" : "max-w-md"} overflow-y-auto rounded-[16px] bg-white p-5 shadow-xl`}
         onClick={(e) => {
           e.stopPropagation();
         }}

@@ -139,6 +139,7 @@ export function errorKey(err: unknown): string {
   if (!(err instanceof ApiError)) return "errors.generic";
   if (err.status === 0) return "errors.network";
   if (err.code === "feature_not_entitled") return "errors.notEntitled";
+  if (err.code === "business_day_closed") return "errors.businessDayClosed";
   if (err.status === 403) return "errors.forbidden";
   if (err.status === 404) return "errors.notFound";
   if (err.code === "version_conflict" || err.code === "concurrent_update") return "errors.conflict";

@@ -34,6 +34,8 @@ const config: NextConfig = {
   outputFileTracingRoot: fileURLToPath(new URL("../../", import.meta.url)),
   poweredByHeader: false,
   reactStrictMode: true,
+  // Hide the floating Next.js dev badge: it covers controls in the bottom-left corner. (Development only.)
+  devIndicators: false,
   headers() {
     return Promise.resolve([
       {

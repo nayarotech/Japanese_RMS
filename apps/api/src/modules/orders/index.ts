@@ -11,6 +11,7 @@ import { appendOutbox } from "../../infrastructure/events/outbox.js";
 import { Errors } from "../../shared/errors/app-error.js";
 import type { GuestContext, StaffContext } from "../../shared/types/access-context.js";
 import { recordAudit } from "../audit/index.js";
+import { assertBusinessDayOpen } from "../reporting/business-day-guard.js";
 import { can } from "../authorization/index.js";
 import {
   createTicket,
@@ -495,6 +496,8 @@ export async function voidOrderItem(
   const session = await lockSession(tx, ctx.locationId, probe.table_session_id);
   if (session.status === "closed")
     throw Errors.conflict("session_closed", "This table session is closed");
+  // Voids are reported on the business day they happen: a closed day's figures never change.
+  await assertBusinessDayOpen(tx, ctx);
 
   const item = await lockOrderItem(tx, ctx.locationId, orderItemId);
   if (item.status !== "active")

@@ -39,12 +39,21 @@ export const PERMISSIONS = [
   // are the owner's responsibility) until FORRES approves another policy.
   "settings.view",
   "settings.manage",
+  // Sales & business-day close (Phase 3B.1): the daily report (cashiers too), opening cash and closing the day
+  // (owners and managers), and reopening a closed day (owners only, with re-authentication and a reason).
+  "sales.view",
+  "business_day.close",
+  "business_day.reopen",
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
 const ALL: readonly Permission[] = PERMISSIONS;
 /** Owner-only permissions: everything a manager does NOT get. */
-const OWNER_ONLY: ReadonlySet<Permission> = new Set(["staff.manage", "settings.manage"]);
+const OWNER_ONLY: ReadonlySet<Permission> = new Set([
+  "staff.manage",
+  "settings.manage",
+  "business_day.reopen",
+]);
 
 export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
   owner: ALL,
@@ -62,6 +71,7 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     "online_orders.manage",
     "online_orders.fulfill",
     "online_orders.contact_view",
+    "sales.view",
   ],
   waiter: [
     "tables.view",

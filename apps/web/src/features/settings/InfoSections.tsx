@@ -357,6 +357,40 @@ export function OtherSection({
           {qr.qrOrderingEnabled ? t("other.on") : t("other.off")}
         </button>
       </div>
+      <form
+        // Remount after a save so the field shows the reloaded value.
+        key={qr.version}
+        onSubmit={(e: FormSubmitEvent) => {
+          e.preventDefault();
+          const amount = Number(field(new FormData(e.currentTarget), "defaultOpeningFloatYen"));
+          void save(() =>
+            staffApi.send("PATCH", "/settings/branch", {
+              version: qr.version,
+              defaultOpeningFloatYen: amount,
+            }),
+          );
+        }}
+        onChange={() => onDirty("other", true)}
+        className="flex flex-wrap items-end justify-between gap-3 rounded-[12px] border border-line p-4"
+      >
+        <div className="min-w-0 flex-1 basis-60">
+          <Field label={t("other.floatTitle")} hint={t("other.floatHelp")}>
+            <input
+              name="defaultOpeningFloatYen"
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={10_000_000}
+              step={1}
+              required
+              defaultValue={qr.defaultOpeningFloatYen}
+              disabled={!editable || busy}
+              className={`${INPUT} max-w-48 text-right tabular-nums`}
+            />
+          </Field>
+        </div>
+        {editable && <SaveBar busy={busy} />}
+      </form>
       <ul className="space-y-1 text-[14px]">
         {canStorefront && (
           <li>

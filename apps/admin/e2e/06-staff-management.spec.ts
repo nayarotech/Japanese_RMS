@@ -64,6 +64,8 @@ async function ownerPage(browser: Browser, branch?: string): Promise<Page> {
   const page = await browser.newPage();
   await rmsLogin(page, ownerEmail, OWNER_PASSWORD, branch);
   await expect(page).toHaveURL(/\/tables/);
+  // Setup screens are tabs under 管理 (Manage).
+  await page.getByRole("link", { name: "管理", exact: true }).click();
   await page.getByRole("link", { name: "スタッフ", exact: true }).click();
   await expect(page.getByRole("heading", { name: "スタッフ管理" })).toBeVisible();
   return page;
@@ -108,7 +110,8 @@ test("the owner invites a cashier, who activates and lands on the table map (POS
   await expect(page).toHaveURL(/\/tables/);
   await expect(page.getByRole("heading", { name: "テーブルマップ" })).toBeVisible();
 
-  // No staff management for a cashier: not in the navigation, refused on the page and by the API.
+  // No staff management for a cashier: no 管理 entry at all, refused on the page and by the API.
+  await expect(page.getByRole("link", { name: "管理", exact: true })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "スタッフ", exact: true })).toHaveCount(0);
   await page.goto(`${RMS_URL}/admin/staff`);
   await expect(page.getByText("この操作を行う権限がありません。")).toBeVisible();
