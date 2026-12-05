@@ -635,13 +635,20 @@ describe("7. branch selection at login never grants access the user does not hav
     expect((await atA.get(`/sessions/${aSessionId}`)).status).toBe(200);
   });
 
-  it("without a selection the server picks ONE of the user's own memberships, deterministically", async () => {
-    const first = await loginStaff(h.app, A.users.owner.email, TEST_PASSWORD);
-    const second = await loginStaff(h.app, A.users.owner.email, TEST_PASSWORD);
-    expect(second.me.location.id).toBe(first.me.location.id);
-    const expectedRole = first.me.location.id === A.locationId ? "owner" : "waiter";
-    expect([A.locationId, B.locationId]).toContain(first.me.location.id);
-    expect(first.me.role).toBe(expectedRole);
+  // Phase 2C: the server no longer picks a branch for a multi-branch user; it asks (and lists only their own).
+  it("without a selection a multi-branch user must choose; no session is created", async () => {
+    const res = await login(A.users.owner.email);
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe("location_selection_required");
+    expect(res.headers["set-cookie"]).toBeUndefined();
+    const choices = res.body.error.details.locations as { locationId: string; role: string }[];
+    expect(choices.map((c) => [c.locationId, c.role]).sort()).toEqual(
+      [
+        [A.locationId, "owner"],
+        [B.locationId, "waiter"],
+      ].sort(),
+    );
+    expect(choices.map((c) => c.locationId)).not.toContain(C.locationId);
   });
 
   it("removing a branch membership ends that branch's sessions on the next request", async () => {

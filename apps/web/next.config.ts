@@ -26,6 +26,8 @@ const config: NextConfig = {
   // Do not let the framework write files into the repository at dev time.
   agentRules: false,
   reactStrictMode: true,
+  // The floating Next.js dev badge covers the bottom of the sidebar (sign-out) on tablets. Dev-only anyway.
+  devIndicators: false,
   // Dev only: let phones on the LAN load dev assets when opening the app by IP (e.g. 192.168.1.95).
   allowedDevOrigins: (process.env["WEB_DEV_ALLOWED_HOSTS"] ?? "")
     .split(",")

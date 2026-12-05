@@ -31,9 +31,16 @@
     "tableQr": "Table QR",
     "logout": "Sign out",
     "main": "Main menu",
-    "online": "Online",
+    "online": "Online orders",
     "storefront": "Storefront",
-    "menus": "Menus & Times"
+    "menus": "Menus & Times",
+    "staff": "Staff",
+    "branch": "Current branch: {name}",
+    "settings": "Settings",
+    "sales": "Sales & Close",
+    "manage": "Manage",
+    "manageTabs": "Manage menu",
+    "noAccess": "Your role cannot open this screen. Ask the owner if you need access."
   },
   "auth": {
     "title": "Staff sign in",
@@ -42,7 +49,9 @@
     "submit": "Sign in",
     "invalid": "Email or password is incorrect.",
     "rateLimited": "Too many attempts. Please wait a few minutes and try again.",
-    "noAccess": "Your account has no access to this store."
+    "noAccess": "Your account has no access to this store.",
+    "chooseBranch": "Choose a branch",
+    "chooseBranchIntro": "Your account works at more than one branch. Choose where to sign in. To switch later, sign out and sign in again."
   },
   "tables": {
     "title": "Table map",
@@ -318,7 +327,8 @@
     "total": "Total (tax incl.)",
     "remove": "Remove",
     "notFound": "This QR code is not valid. Please ask the staff.",
-    "separateRequest": "Different request for one"
+    "separateRequest": "Different request for one",
+    "dayClosed": "We are not taking orders right now. Please ask a member of staff."
   },
   "errors": {
     "generic": "Something went wrong. Please try again.",
@@ -327,7 +337,8 @@
     "network": "Connection problem. Please check the network.",
     "conflict": "This was changed by someone else. The screen has been refreshed.",
     "notFound": "Not found.",
-    "online_handover_required": "Online orders are handed over from the Online screen."
+    "online_handover_required": "Online orders are handed over from the Online screen.",
+    "businessDayClosed": "This business day is closed, so nothing can be changed. The owner must reopen it."
   },
   "onlineStatus": {
     "pending_acceptance": "Awaiting acceptance",
@@ -582,7 +593,8 @@
     "rate_limited": "Too many attempts. Please wait a few minutes.",
     "validation_failed": "Please check the highlighted information.",
     "store_busy": "The store is very busy. Please try again shortly.",
-    "item_not_available_at_time": "Some dishes are no longer available for the selected ordering time. Remove them or choose something else."
+    "item_not_available_at_time": "Some dishes are no longer available for the selected ordering time. Remove them or choose something else.",
+    "business_day_closed": "Ordering for that time has closed. Please choose another time."
   },
   "customer": {
     "addToOrder": "Add to order",
@@ -885,6 +897,298 @@
     "done": "Your password has been changed and all devices have been signed out. Please sign in again.",
     "toLogin": "Go to sign in"
   },
+  "staffRoles": {
+    "owner": "Owner",
+    "manager": "Manager",
+    "cashier": "Cashier",
+    "waiter": "Floor staff",
+    "kitchen": "Kitchen"
+  },
+  "staffAdmin": {
+    "title": "Staff management",
+    "tabs": {
+      "members": "Staff",
+      "invitations": "Invitations"
+    },
+    "you": "(you)",
+    "open": "Details",
+    "openNamed": "Details for {name}",
+    "done": "Done",
+    "fields": {
+      "email": "Email",
+      "displayName": "Name",
+      "displayNameOptional": "Name (optional)",
+      "role": "Role",
+      "branch": "Branch",
+      "reason": "Reason"
+    },
+    "filters": {
+      "search": "Search name or email",
+      "role": "Role",
+      "status": "Status",
+      "branch": "Branch",
+      "allRoles": "All roles",
+      "allStatuses": "All statuses",
+      "allBranches": "All branches",
+      "apply": "Search"
+    },
+    "status": {
+      "active": "Active",
+      "disabled": "Disabled"
+    },
+    "invitationStatus": {
+      "pending": "Waiting",
+      "expired": "Expired",
+      "accepted": "Accepted",
+      "revoked": "Revoked"
+    },
+    "empty": {
+      "members": "No staff yet. Invite your first employee.",
+      "filtered": "No staff match these filters.",
+      "invitations": "No invitations."
+    },
+    "invite": {
+      "open": "Invite staff",
+      "title": "Invite staff",
+      "next": "Review",
+      "review": "Check the invitation",
+      "reviewNote": "A one-time activation link is created. Send it to this person yourself; it is shown only once.",
+      "send": "Create invitation",
+      "roleHint": "Owner accounts are managed by FORRES and cannot be created here.",
+      "managerWarning": "Managers can use every function except staff management, including menus, tables and online-order settings.",
+      "issued": "Invitation created for {email} ({role}).",
+      "linkLabel": "Activation link",
+      "linkLabelFor": "New activation link for {email}"
+    },
+    "link": {
+      "copy": "Copy",
+      "copied": "Copied",
+      "copyFailed": "Copy failed. Select the link and copy it manually.",
+      "onceOnly": "This link is shown only once and cannot be shown again after you leave. Valid until {at}.",
+      "deliveryNote": "Send the link to the employee through your usual channel (email delivery is not available yet). Anyone with the link can activate the account, so send it only to that person."
+    },
+    "member": {
+      "title": "Staff member",
+      "branches": "Branches and roles",
+      "selfNote": "This is your own account. You cannot change your own role or access.",
+      "ownerNote": "Owner accounts are managed by FORRES. Contact FORRES to change them.",
+      "changeRole": "Change role",
+      "disable": "Disable",
+      "enable": "Re-enable",
+      "disabledSince": "Disabled {at}. Reason: {reason}",
+      "addBranch": "Add another branch",
+      "assign": "Add",
+      "passwordReset": "Password",
+      "issueReset": "Create password-reset link",
+      "resetLinkLabel": "Password-reset link",
+      "resetNote": "The link works once and expires soon. When the employee sets a new password, they are signed out everywhere.",
+      "resetUnavailable": "This account's password cannot be reset here (the person also works elsewhere). The employee can contact FORRES support.",
+      "invitations": "Invitations",
+      "roleChanged": "Role changed to {role}. Their open screens reconnect with the new role.",
+      "disabledDone": "Access disabled. Their open screens were signed out.",
+      "enabledDone": "Access re-enabled. They can sign in again.",
+      "branchAdded": "Added to {branch}."
+    },
+    "confirm": {
+      "roleTitle": "Change role?",
+      "roleBody": "Change {name}'s role at {branch} from {from} to {to}? The new permissions apply immediately.",
+      "disableTitle": "Disable access?",
+      "disableBody": "{name} will be signed out at {branch} and cannot sign in there. Orders, payments and history are kept.",
+      "enableTitle": "Re-enable access?",
+      "enableBody": "{name} will be able to sign in at {branch} again.",
+      "reasonHint": "At least 3 characters. Recorded in the audit history."
+    },
+    "invitations": {
+      "revoke": "Revoke",
+      "reissue": "Reissue",
+      "revokeConfirm": "Revoke the invitation for {email}? Its link stops working.",
+      "expires": "valid until {at}",
+      "forres": "Managed by FORRES"
+    },
+    "errors": {
+      "alreadyMember": "This person already has access to this branch.",
+      "already_member": "This person already has access to this branch.",
+      "invalidInvite": "Check the email address and name.",
+      "staff_self_change": "You cannot change your own access.",
+      "staff_owner_protected": "Owner accounts are managed by FORRES.",
+      "staff_role_not_allowed": "You cannot assign this role.",
+      "staff_reset_not_allowed": "This account's password cannot be reset by this restaurant.",
+      "membership_changed": "This person's role was changed by someone else. The screen has been refreshed."
+    },
+    "pager": {
+      "label": "Pages",
+      "summary": "Page {page} of {pages} ({total} total)",
+      "prev": "Previous",
+      "next": "Next"
+    }
+  },
+  "settings": {
+    "title": "Settings",
+    "optional": "(optional)",
+    "saved": "Saved.",
+    "conflict": "Someone else changed these settings first. The latest values have been loaded; please check them and save again if needed.",
+    "invalid": "Some values are not valid. Please check the highlighted fields.",
+    "save": "Save",
+    "cancel": "Cancel",
+    "managedByForres": "Managed by FORRES. Contact FORRES to change it.",
+    "phoneHint": "Digits, spaces, + ( ) - (6–30 characters).",
+    "editingBranch": "Settings for: {branch}",
+    "switchBranchHint": "Branch settings apply to this branch only. To configure another branch, sign out and sign in to it.",
+    "viewOnly": "You can view these settings. Only the owner can change them.",
+    "sections": "Settings sections",
+    "errors": {
+      "special_day_exists": "This date already has special hours. Edit it instead.",
+      "tax_rate_exists": "A tax rate with this percentage already exists.",
+      "tax_rate_protected": "The standard and reduced rates cannot be removed.",
+      "tax_rate_in_use": "Menu items still use this rate. Change those items first.",
+      "restaurantWide": "Only an owner of every branch can change restaurant-wide information."
+    },
+    "restaurant": {
+      "title": "Restaurant information",
+      "description": "Shared by all branches of the restaurant.",
+      "restaurantWideOnly": "Restaurant-wide information can be changed only by an owner of every branch.",
+      "name": "Restaurant name",
+      "nameHint": "Shown to staff and, if enabled, on receipts.",
+      "legalName": "Legal name / trade name",
+      "contactName": "Contact person",
+      "contactEmail": "Contact email",
+      "contactPhone": "Contact phone",
+      "plan": "Plan and contract status"
+    },
+    "plans": {
+      "basic": "Basic",
+      "standard": "Standard",
+      "premium": "Premium"
+    },
+    "subscriptionStatus": {
+      "trial": "Trial",
+      "active": "Active",
+      "past_due": "Payment overdue",
+      "suspended": "Suspended",
+      "cancelled": "Cancelled",
+      "expired": "Expired"
+    },
+    "branch": {
+      "title": "Branch information",
+      "description": "Details of {name}.",
+      "name": "Branch name",
+      "phone": "Phone",
+      "address": "Address",
+      "timeZone": "Time zone",
+      "timeZoneNote": "Managed by FORRES: changing it would move schedules and business days."
+    },
+    "hours": {
+      "title": "Opening hours",
+      "description": "Weekly opening periods and special days of this branch.",
+      "openNow": "Open now.",
+      "closedNow": "Closed now.",
+      "todayClosed": "Today: closed.",
+      "todayPeriods": "Today: {periods}",
+      "special": "special day",
+      "informational": "Opening hours are shown to staff. They do not restrict orders, menu times or online ordering hours (those have their own settings).",
+      "closedDay": "Closed",
+      "overnightHint": "An end time at or before the start time means the next day (e.g. 17:00–01:00).",
+      "start": "{label} period {n} start",
+      "end": "{label} period {n} end",
+      "nextDay": "next day",
+      "removePeriod": "Remove {label} period {n}",
+      "remove": "Remove",
+      "addPeriodFor": "Add a period on {label}",
+      "addPeriod": "Add period",
+      "problems": {
+        "too_many_windows": "Too many periods.",
+        "invalid_weekday": "Invalid day.",
+        "invalid_time": "Invalid time.",
+        "empty_window": "A period's start and end cannot be the same.",
+        "overlapping_windows": "Periods overlap (including a late-night period running into the next day).",
+        "too_many_periods": "At most 6 periods per day.",
+        "special_day_without_hours": "Choose closed all day, or add at least one period."
+      }
+    },
+    "weekdays": {
+      "0": "Sunday",
+      "1": "Monday",
+      "2": "Tuesday",
+      "3": "Wednesday",
+      "4": "Thursday",
+      "5": "Friday",
+      "6": "Saturday"
+    },
+    "special": {
+      "title": "Special days",
+      "add": "Add special day",
+      "description": "Holidays, temporary closures and special opening hours replace the weekly hours for that date only.",
+      "saved": "Special day saved.",
+      "empty": "No upcoming special days.",
+      "closed": "Closed",
+      "edit": "Edit",
+      "delete": "Delete",
+      "deleteConfirm": "Delete the special day on {date}?",
+      "deleted": "Special day deleted.",
+      "editTitle": "Edit special day",
+      "date": "Date",
+      "note": "Note",
+      "kind": "Type",
+      "closedAllDay": "Closed all day",
+      "specialHours": "Special hours"
+    },
+    "tax": {
+      "title": "Tax settings",
+      "description": "Consumption-tax rates of this branch. Rates are stored as exact percentages.",
+      "pricing": "Menu prices",
+      "inclusive": "Tax included",
+      "exclusive": "Tax excluded",
+      "pendingApproval": "Fixed until FORRES confirms it with a tax professional.",
+      "rounding": "Tax rounding",
+      "roundingModes": {
+        "floor": "Round down",
+        "round": "Round half up",
+        "ceil": "Round up"
+      },
+      "rates": "Tax rates",
+      "kinds": {
+        "standard": "Standard rate",
+        "reduced": "Reduced rate",
+        "custom": "Additional rate"
+      },
+      "usedBy": "{count, plural, =0 {not used by menu items} one {used by # menu item} other {used by # menu items}}",
+      "remove": "Remove",
+      "removeConfirm": "Remove the {rate}% rate?",
+      "removed": "Rate removed.",
+      "add": "Add rate",
+      "added": "Rate added.",
+      "newRate": "New rate (%)",
+      "invalidPercent": "Enter a percentage from 0 to 100 with at most two decimals.",
+      "historyNote": "Orders and receipts keep the rate they were charged at. Changing settings never alters past sales."
+    },
+    "receipt": {
+      "title": "Receipt settings",
+      "description": "What receipts issued from now on show above and below the items.",
+      "header": "Header message",
+      "footer": "Footer message",
+      "lengthHint": "Up to 500 characters. Line breaks are kept.",
+      "print": "Also print",
+      "showRestaurantName": "Restaurant name ({name})",
+      "showAddress": "Branch address",
+      "showPhone": "Branch phone",
+      "missingBranchInfo": "Enter the address or phone in Branch information first; empty values are not printed.",
+      "futureOnly": "Changes apply to receipts issued after saving. Receipts already issued never change.",
+      "preview": "Preview"
+    },
+    "other": {
+      "title": "Other settings",
+      "description": "Operational preferences of this branch.",
+      "qrTitle": "Accept QR orders from tables",
+      "qrHelp": "When off, guests can still view the menu from the table QR code but cannot order.",
+      "qrNotInPlan": "QR ordering is not included in the current plan.",
+      "on": "On",
+      "off": "Off",
+      "storefrontLink": "Logo, photos and description: Storefront settings",
+      "onlineHoursNote": "Online ordering hours and delivery settings are on the Online screen.",
+      "floatTitle": "Default opening float",
+      "floatHelp": "Shown first each day when the opening float is confirmed. The actual amount is confirmed every day."
+    }
+  },
   "places": {
     "search": "Search an address or place (e.g. Urlabari)",
     "searching": "Searching…",
@@ -898,5 +1202,165 @@
       "denied": "Location permission was denied. Allow it in your browser settings, or search / drag the pin.",
       "unavailable": "Could not get your location. Search or drag the pin instead."
     }
+  },
+  "sales": {
+    "title": "Sales & Close",
+    "businessDay": "Business day",
+    "prevDay": "Previous business day",
+    "nextDay": "Next business day",
+    "today": "Today",
+    "pickDate": "Choose a date",
+    "recentDays": "Recent business days",
+    "statusOpen": "Open",
+    "statusClosed": "Closed",
+    "preliminary": "Preliminary (not closed)",
+    "preliminaryNote": "Figures as of {time}. They can still change until the day is closed.",
+    "closedNote": "Record as closed by {name} at {time}. This record cannot be changed.",
+    "window": "Covers {start} – {end}",
+    "refresh": "Refresh",
+    "viewOnly": "View only. A manager or the owner closes the day.",
+    "future": "This business day has not started yet.",
+    "summary": {
+      "title": "Sales",
+      "gross": "Gross sales (incl. tax)",
+      "net": "Sales excl. tax",
+      "tax": "Consumption tax",
+      "transactions": "Transactions",
+      "receipts": "Receipts issued",
+      "average": "Average per transaction",
+      "collectedNote": "Only money collected is counted. Unpaid orders are not included.",
+      "taxIncl": "Tax-inclusive prices",
+      "taxExcl": "Tax added at checkout",
+      "taxMixed": "Mixed tax modes"
+    },
+    "count": "{count, plural, one {# transaction} other {# transactions}}",
+    "taxByRate": {
+      "title": "By tax rate",
+      "rate": "Rate",
+      "rateValue": "{rate}%",
+      "incl": "Incl. tax",
+      "excl": "Excl. tax",
+      "tax": "Tax",
+      "empty": "No sales yet."
+    },
+    "channels": {
+      "title": "By channel",
+      "dineIn": "Dine-in",
+      "pickup": "Pickup",
+      "delivery": "Delivery"
+    },
+    "methods": {
+      "title": "By payment method",
+      "cash": "Cash"
+    },
+    "voids": {
+      "title": "Voids & cancellations",
+      "items": "Voided items (dine-in)",
+      "itemsDetail": "{lines} lines · {qty} items",
+      "online": "Cancelled or declined online orders",
+      "refundRequired": "Refund required",
+      "refundNote": "Paid and then cancelled. The money is included in expected cash. Refunds will be handled in a later release.",
+      "note": "Voids and cancellations are never counted as sales."
+    },
+    "outstanding": {
+      "title": "Unsettled transactions",
+      "none": "No unsettled transactions.",
+      "blocking": "{count, plural, one {# transaction is} other {# transactions are}} not settled. Settle or complete them before closing.",
+      "uncollected": "Not yet collected",
+      "table": "{name} · slip {slip}",
+      "openedAt": "Opened {time}",
+      "earlier": "From an earlier day",
+      "online": "Online order #{no}",
+      "scheduledFor": "Due {time}",
+      "openBill": "Open bill",
+      "openOnline": "Go to online orders"
+    },
+    "cash": {
+      "title": "Cash drawer",
+      "openingFloat": "Opening float",
+      "cashSales": "Cash sales",
+      "expected": "Expected cash",
+      "expectedHelp": "Opening float + cash sales",
+      "counted": "Counted cash",
+      "discrepancy": "Over / short",
+      "over": "Over",
+      "short": "Short",
+      "even": "Balanced",
+      "notConfirmed": "Not confirmed"
+    },
+    "float": {
+      "title": "Opening float",
+      "help": "The change put in the drawer at opening. It must be confirmed before closing.",
+      "prefilled": "Showing the branch default of {amount}.",
+      "amount": "Amount",
+      "confirm": "Confirm amount",
+      "confirmedBy": "{name} · {time}",
+      "correct": "Correct",
+      "correctTitle": "Correct the opening float",
+      "correctHelp": "The correction is recorded and the previous amount is kept.",
+      "newAmount": "Correct amount",
+      "reason": "Reason for the correction",
+      "reasonRequired": "Enter a reason for the correction.",
+      "save": "Record correction",
+      "history": "Correction history",
+      "historyRow": "{amount} ({name} · {time})",
+      "waiting": "Waiting for a manager or the owner to confirm.",
+      "saved": "Opening float recorded.",
+      "changed": "Someone else changed the opening float. Showing the latest."
+    },
+    "close": {
+      "start": "Start closing",
+      "title": "Close {date}",
+      "step": "Step {n} of 4",
+      "steps": {
+        "review": "Review",
+        "count": "Count cash",
+        "difference": "Over / short",
+        "confirm": "Confirm"
+      },
+      "blocked": "Cannot close yet",
+      "needFloat": "Confirm the opening float first.",
+      "integrity": "{count, plural, one {# payment does} other {# payments do}} not match the recorded totals. Contact support before closing.",
+      "reviewIntro": "Check the figures for this business day.",
+      "countIntro": "Count all the cash in the drawer and enter the total.",
+      "countedLabel": "Cash counted",
+      "byDenomination": "Count by denomination",
+      "pieces": "Number of {value}",
+      "denominationTotal": "Denomination total",
+      "reason": "Reason for the difference",
+      "reasonHelp": "Required when the cash is over or short.",
+      "reasonPlaceholder": "e.g. wrong change given",
+      "reasonRequired": "Enter a reason for the difference.",
+      "confirmIntro": "Once closed, no transactions can be added or changed for this day. Only the owner can reopen it.",
+      "next": "Next",
+      "submit": "Close the day",
+      "done": "Day closed",
+      "doneDetail": "Recorded at {time}.",
+      "reportChanged": "The figures changed while you were closing. Review the latest figures.",
+      "alreadyClosed": "This business day is already closed."
+    },
+    "closed": {
+      "title": "Close record",
+      "closeNo": "Close #{no}",
+      "by": "{name} · {time}",
+      "reopened": "Reopened by {name} at {time} — reason: {reason}",
+      "reasonLabel": "Reason: {reason}",
+      "history": "Close history",
+      "locked": "A closed business day cannot be changed.",
+      "gross": "Gross sales"
+    },
+    "reopen": {
+      "button": "Reopen day",
+      "title": "Reopen business day",
+      "warning": "Reopening lets this day's transactions be changed again. Earlier close records are kept, and the reopen is recorded in the audit log.",
+      "reason": "Reason for reopening",
+      "password": "Your password (to confirm it is you)",
+      "submit": "Reopen",
+      "wrongPassword": "The password is not correct.",
+      "tooMany": "Too many attempts. Try again later.",
+      "done": "Business day reopened.",
+      "changed": "This business day was changed by someone else. Showing the latest."
+    },
+    "unclosedDays": "Not closed yet"
   }
 }

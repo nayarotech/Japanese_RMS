@@ -30,14 +30,34 @@ export const PERMISSIONS = [
   "online_settings.manage", // ordering hours, delivery area, pause/resume, storefront link
   // Restaurant-level customer presentation (within the partner brand): name, description, logo, cover, featured items
   "storefront.manage",
+  // Staff management (Phase 2C): invite staff, change roles and branches, disable/enable access, issue reset links.
+  // OWNER ONLY until FORRES approves a manager policy (production-readiness Q-list): no role definition granted
+  // managers staff rights before, so they keep everything they had and do not gain this.
+  "staff.manage",
+  // Restaurant settings (Phase 3A): restaurant and branch information, opening hours, tax rates, receipt display,
+  // operational preferences. Managers may VIEW; only owners change them (business identity, tax and receipt content
+  // are the owner's responsibility) until FORRES approves another policy.
+  "settings.view",
+  "settings.manage",
+  // Sales & business-day close (Phase 3B.1): the daily report (cashiers too), opening cash and closing the day
+  // (owners and managers), and reopening a closed day (owners only, with re-authentication and a reason).
+  "sales.view",
+  "business_day.close",
+  "business_day.reopen",
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
 const ALL: readonly Permission[] = PERMISSIONS;
+/** Owner-only permissions: everything a manager does NOT get. */
+const OWNER_ONLY: ReadonlySet<Permission> = new Set([
+  "staff.manage",
+  "settings.manage",
+  "business_day.reopen",
+]);
 
 export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
   owner: ALL,
-  manager: ALL,
+  manager: ALL.filter((p) => !OWNER_ONLY.has(p)),
   cashier: [
     "tables.view",
     "sessions.manage",
@@ -51,6 +71,7 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     "online_orders.manage",
     "online_orders.fulfill",
     "online_orders.contact_view",
+    "sales.view",
   ],
   waiter: [
     "tables.view",
@@ -69,6 +90,14 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
 
 export function permissionsFor(role: StaffRole): ReadonlySet<Permission> {
   return new Set(ROLE_PERMISSIONS[role]);
+}
+
+/**
+ * True when `holder` has every permission of `role`. Staff management uses it so nobody can hand out a role that
+ * is more powerful than their own (no privilege escalation through role assignment).
+ */
+export function coversRole(holder: ReadonlySet<string>, role: StaffRole): boolean {
+  return ROLE_PERMISSIONS[role].every((p) => holder.has(p));
 }
 
 export function can(ctx: StaffContext, permission: Permission): boolean {

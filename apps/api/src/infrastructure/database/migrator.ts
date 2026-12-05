@@ -13,6 +13,8 @@ import * as planCatalogue from "./migrations/2026120101_plan_catalogue.js";
 import * as platformFoundation from "./migrations/2026120201_platform_foundation.js";
 import * as platformOperations from "./migrations/2026120301_platform_operations.js";
 import * as menuTimePrices from "./migrations/2026120401_menu_time_prices.js";
+import * as restaurantSettings from "./migrations/2026120401_restaurant_settings.js";
+import * as businessDayClose from "./migrations/2026120501_business_day_close.js";
 
 /** Static provider: migrations are bundled with the build (no filesystem scanning at runtime). */
 class StaticMigrationProvider implements MigrationProvider {
@@ -30,6 +32,8 @@ class StaticMigrationProvider implements MigrationProvider {
       "2026120201_platform_foundation": platformFoundation,
       "2026120301_platform_operations": platformOperations,
       "2026120401_menu_time_prices": menuTimePrices,
+      "2026120401_restaurant_settings": restaurantSettings,
+      "2026120501_business_day_close": businessDayClose,
     });
   }
 }

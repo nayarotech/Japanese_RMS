@@ -2,7 +2,8 @@
  * Isolated browser E2E stack (never the developer's servers or databases):
  *   API      http://localhost:4300   database restaurant_platform_e2e, Redis DB 13
  *   RMS web  http://localhost:3200   (restaurant app, built into .next-e2e)
- *   Admin    http://admin.localhost:3100  (Chromium resolves *.localhost to loopback)
+ *   Admin    http://admin.localhost:3300  (Chromium resolves *.localhost to loopback; built into .next-e2e)
+ * so a developer's own `next dev` servers (3000 web, 3100 admin, 4000 API) keep running undisturbed.
  */
 import { randomBytes } from "node:crypto";
 
@@ -14,7 +15,8 @@ try {
 
 export const API_URL = "http://localhost:4300";
 export const RMS_URL = "http://localhost:3200";
-export const ADMIN_URL = "http://admin.localhost:3100";
+export const ADMIN_PORT = 3300;
+export const ADMIN_URL = `http://admin.localhost:${String(ADMIN_PORT)}`;
 export const E2E_DB = `${(process.env["POSTGRES_DB"] ?? "restaurant_platform").replace(/_e2e$/, "")}_e2e`;
 export const E2E_REDIS_DB = 13;
 

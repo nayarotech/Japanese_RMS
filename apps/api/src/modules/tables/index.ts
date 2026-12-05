@@ -12,6 +12,7 @@ import { newQrToken } from "../../infrastructure/security/tokens.js";
 import { Errors } from "../../shared/errors/app-error.js";
 import type { StaffContext } from "../../shared/types/access-context.js";
 import { recordAudit } from "../audit/index.js";
+import { assertBusinessDayOpen } from "../reporting/business-day-guard.js";
 import {
   assertNotClosed,
   nextStatusForBillRequest,
@@ -361,6 +362,8 @@ export async function openSession(
 ): Promise<SessionRow> {
   const table = await getTableInLocation(tx, ctx.locationId, tableId);
   if (!table.is_active) throw Errors.conflict("table_inactive", "Table is not active");
+  // No new dining session on a closed business day (it could never be settled into that day).
+  await assertBusinessDayOpen(tx, ctx);
   const slipNo = await nextCounter(tx, ctx.tenantId, ctx.locationId, "slip");
   let id: string;
   try {
@@ -459,6 +462,7 @@ export async function openSessionFromQr(
 ): Promise<SessionRow> {
   const table = await getTableInLocation(tx, ref.locationId, ref.tableId);
   if (!table.is_active) throw Errors.conflict("table_inactive", "Table is not active");
+  await assertBusinessDayOpen(tx, ref);
   const slipNo = await nextCounter(tx, ref.tenantId, ref.locationId, "slip");
   const row = await tx
     .insertInto("table_sessions")

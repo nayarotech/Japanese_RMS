@@ -8,7 +8,7 @@ import { createHmac, randomUUID } from "node:crypto";
 import { type Page, expect } from "@playwright/test";
 import { Redis } from "ioredis";
 import pg from "pg";
-import { E2E_DB, apiEnv, redisConnection } from "./env";
+import { E2E_DB, RMS_URL, apiEnv, redisConnection } from "./env";
 
 export interface Operator {
   email: string;
@@ -211,5 +211,95 @@ export function uniqueName(prefix: string): string {
 export async function browserStorage(page: Page): Promise<string> {
   return page.evaluate(() =>
     JSON.stringify([Object.entries(localStorage), Object.entries(sessionStorage)]),
+  );
+}
+
+// ---------------------------------------------------------------- restaurant app (RMS) helpers
+
+/** Activates a NEW account from a one-time invitation link (the token leaves the address bar on load). */
+export async function activateNew(page: Page, url: string, password: string): Promise<void> {
+  await page.goto("about:blank");
+  await page.goto(url);
+  await expect(page).toHaveURL(`${RMS_URL}/invite`);
+  await page.getByLabel("パスワードを設定").fill(password);
+  await page.getByLabel("パスワード（確認）").fill(password);
+  await page.getByRole("button", { name: "有効化する" }).click();
+  await expect(
+    page.getByText("アカウントの準備ができました。ログインしてください。"),
+  ).toBeVisible();
+}
+
+/** Signs in to the RMS; `branch` answers the branch chooser of a multi-branch account. */
+export async function rmsLogin(
+  page: Page,
+  email: string,
+  password: string,
+  branch?: string,
+): Promise<void> {
+  await page.goto(`${RMS_URL}/login`);
+  await page.getByLabel("メールアドレス").fill(email);
+  await page.getByLabel("パスワード").fill(password);
+  await page.getByRole("button", { name: "ログイン" }).click();
+  if (branch) {
+    await expect(page.getByRole("heading", { name: "店舗を選択" })).toBeVisible();
+    await page.getByRole("button", { name: new RegExp(branch) }).click();
+  }
+}
+
+/** Invites staff through スタッフ管理's guided form and returns the one-time link shown on screen. */
+export async function inviteStaff(
+  page: Page,
+  email: string,
+  name: string,
+  roleLabel: string,
+): Promise<string> {
+  await page.getByRole("button", { name: "+ スタッフを招待" }).click();
+  const dialog = page.getByRole("dialog", { name: "スタッフを招待" });
+  await dialog.getByLabel("メールアドレス").fill(email);
+  await dialog.getByLabel("名前（任意）").fill(name);
+  await dialog.getByLabel("役割").selectOption({ label: roleLabel });
+  await dialog.getByRole("button", { name: "確認へ" }).click();
+  await expect(dialog.getByText("招待内容の確認")).toBeVisible();
+  await expect(dialog.getByText(email)).toBeVisible();
+  await dialog.getByRole("button", { name: "招待を作成" }).click();
+  const link = await dialog.getByTestId("one-time-link").getByRole("textbox").inputValue();
+  expect(link).toMatch(/\/invite#[A-Za-z0-9_-]{43}$/);
+  await dialog.getByRole("button", { name: "コピー" }).click();
+  await expect(dialog.getByRole("button", { name: "コピーしました" })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
+  // Nothing secret is kept in Web Storage.
+  const stored = await page.evaluate(() =>
+    JSON.stringify([Object.entries(localStorage), Object.entries(sessionStorage)]),
+  );
+  expect(stored).not.toContain(link.split("#")[1]);
+  await dialog.getByRole("button", { name: "完了" }).click();
+  return link;
+}
+
+/** Calls the RMS API from a signed-in page exactly like the app does (session cookie + CSRF token). */
+export async function rmsApi(
+  page: Page,
+  method: string,
+  path: string,
+  body?: object,
+): Promise<{ status: number; body: Record<string, unknown> }> {
+  return page.evaluate(
+    async ({ method, path, body }) => {
+      const me = (await (await fetch("/api/v1/auth/me")).json()) as { csrfToken: string };
+      const res = await fetch(`/api/v1${path}`, {
+        method,
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRF-Token": me.csrfToken,
+          ...(method === "POST" ? { "Idempotency-Key": crypto.randomUUID() } : {}),
+        },
+        ...(body ? { body: JSON.stringify(body) } : {}),
+      });
+      return {
+        status: res.status,
+        body: ((await res.json().catch(() => null)) ?? {}) as Record<string, unknown>,
+      };
+    },
+    { method, path, body },
   );
 }

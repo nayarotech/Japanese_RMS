@@ -13,6 +13,7 @@ import { getTenantBrand } from "../branding/index.js";
 import { getBill } from "../orders/index.js";
 import { revokeGuestSessionsForTableSession } from "../qr-ordering/index.js";
 import { getLocationSettings } from "../restaurants/index.js";
+import { assertBusinessDayOpen } from "../reporting/business-day-guard.js";
 import { closeLockedSession, lockSession } from "../tables/index.js";
 
 export const MAX_CASH_RECEIVED_YEN = 10_000_000;
@@ -44,6 +45,8 @@ export async function checkoutCash(
   const session = await lockSession(tx, ctx.locationId, tableSessionId);
   if (session.status === "closed")
     throw Errors.conflict("session_closed", "This table session is already settled");
+  // A payment belongs to the business day of its time: never to a day that is already closed.
+  await assertBusinessDayOpen(tx, ctx);
 
   const bill = await getBill(tx, ctx.locationId, tableSessionId);
   if (bill.lines.length === 0 || bill.totalYen <= 0) {
@@ -80,9 +83,14 @@ export async function checkoutCash(
     .returning(["id", "created_at"])
     .executeTakeFirstOrThrow();
 
-  const [location, brand] = await Promise.all([
+  const [location, brand, tenant] = await Promise.all([
     getLocationSettings(tx, ctx.locationId),
     getTenantBrand(tx, ctx.tenantId),
+    tx
+      .selectFrom("tenants")
+      .select("name")
+      .where("id", "=", ctx.tenantId)
+      .executeTakeFirstOrThrow(),
   ]);
   const receiptNo = await nextCounter(tx, ctx.tenantId, ctx.locationId, "receipt");
   const receipt = await tx
@@ -97,6 +105,11 @@ export async function checkoutCash(
       body: {
         brandName: brand.displayName,
         locationName: location.name,
+        // Display fields chosen in Settings at the moment of issue (absent = not printed). Copied into the
+        // snapshot, so a later settings change never alters an issued receipt.
+        ...(location.receiptShowRestaurantName ? { restaurantName: tenant.name } : {}),
+        ...(location.receiptShowAddress && location.address ? { address: location.address } : {}),
+        ...(location.receiptShowPhone && location.phone ? { phone: location.phone } : {}),
         header: location.receiptHeader,
         footer: location.receiptFooter,
         timeZone: location.timeZone,
@@ -220,6 +233,7 @@ export async function recordOrderCashPayment(
     });
   }
   const changeYen = input.amountReceivedYen - input.amountDueYen;
+  await assertBusinessDayOpen(tx, ctx);
   let paymentId: string;
   try {
     const row = await tx

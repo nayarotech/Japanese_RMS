@@ -24,6 +24,7 @@ import {
   getOrderItems,
   voidOrder,
 } from "../../orders/index.js";
+import { assertBusinessDayOpen } from "../../reporting/business-day-guard.js";
 import { type LocationSettings, getLocationSettings } from "../../restaurants/index.js";
 import { getFeaturedItemIds, getStorefrontProfile } from "../../storefront/index.js";
 import { isTenantActive, tenantInactive } from "../../tenants/index.js";
@@ -494,6 +495,8 @@ export async function submitOnlineOrder(
         );
         const scheduledFor =
           pickupSlot ?? new Date(now.getTime() + store.settings.deliveryPrepMinutes * 60_000);
+        // The order belongs to the business day it is scheduled for; a closed day takes no new orders.
+        await assertBusinessDayOpen(tx, ref, scheduledFor);
 
         const source = input.fulfillmentType === "pickup" ? "ONLINE_PICKUP" : "ONLINE_DELIVERY";
         const record = await createOnlineOrder(tx, ref, source, input.items, time);

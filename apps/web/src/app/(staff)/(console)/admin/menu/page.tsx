@@ -128,36 +128,24 @@ export default function AdminMenuPage() {
   }
 
   const items = menu?.categories.flatMap((c) => c.items) ?? [];
-  const hasCategories = (menu?.categories.length ?? 0) > 0;
-
-  async function createCategory(e: FormSubmitEvent) {
-    e.preventDefault();
-    const f = new FormData(e.currentTarget);
-    const last = Math.max(0, ...(menu?.categories ?? []).map((c) => c.sortOrder));
-    setAddingCategory(false);
-    await run(() =>
-      staffApi.send("POST", "/menu/categories", {
-        nameJa: field(f, "nameJa"),
-        nameEn: field(f, "nameEn") || null,
-        sortOrder: last + 10,
-      }),
-    );
-  }
   const editing =
     editor?.mode === "edit" ? (items.find((i) => i.id === editor.itemId) ?? null) : null;
+  // Every item belongs to a category, so a new restaurant must create one before its first item.
+  const hasCategories = (menu?.categories.length ?? 0) > 0;
 
   return (
     <>
       <PageHeader title={t("adminMenu.title")}>
-        <Button className="h-11 px-4" onClick={() => setAddingCategory(true)}>
+        <Button className="h-11 px-4" disabled={!menu} onClick={() => setAddingCategory(true)}>
           + {t("adminMenu.addCategory")}
         </Button>
         <Button
           variant="dark"
           className="h-11 px-4"
+          disabled={!menu}
           onClick={() => {
             // An item needs a category: with none yet, start by creating one.
-            if (menu && !hasCategories) setAddingCategory(true);
+            if (!hasCategories) setAddingCategory(true);
             else setEditor({ session: ++editorSessions, mode: "add" });
           }}
         >
@@ -185,117 +173,91 @@ export default function AdminMenuPage() {
             {menu.categories.map((c) => (
               <div key={c.id}>
                 <h2 className="mb-2 text-[16px] font-bold">{pickName(c.name, locale)}</h2>
-                {c.items.length === 0 && (
+                {c.items.length === 0 ? (
                   <p className="rounded-[12px] border border-dashed border-line bg-white px-4 py-3 text-[13px] text-muted">
                     {t("adminMenu.emptyCategory")}
                   </p>
-                )}
-                <ul className="divide-y divide-line-soft rounded-[12px] border border-line bg-white">
-                  {c.items.map((i) => (
-                    <li key={i.id} className="flex flex-wrap items-center gap-3 px-4 py-3 sm:gap-4">
-                      <MenuItemImage
-                        image={i.image}
-                        name={pickName(i.name, locale)}
-                        className="size-14 rounded-[10px]"
-                        letterClassName="text-[20px]"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <p className="text-[15px] font-medium">
-                          {i.name.ja}
-                          {i.name.en ? (
-                            <span className="ml-2 text-[13px] text-muted">{i.name.en}</span>
-                          ) : null}
-                        </p>
-                        <p className="text-[12px] text-muted">
-                          {t("adminMenu.taxSummary", {
-                            dineIn: ratePercent(i.taxRateBp),
-                            takeout: ratePercent(i.takeoutTaxRateBp),
-                          })}
-                          {!i.image && <span className="ml-2">· {t("adminMenu.photo.none")}</span>}
-                        </p>
-                        {menus.length > 0 && i.isActive && (
-                          <p className="mt-0.5 text-[12px]">
-                            {menusOf(i.id).length === 0 ? (
-                              <span className="font-semibold text-brand-dark">
-                                {t("adminMenu.onNoMenu")}
-                              </span>
-                            ) : (
-                              <span className="text-ink-2">
-                                {menusOf(i.id)
-                                  .map((m) => menuName(m.name, locale))
-                                  .join(" · ")}
-                              </span>
+                ) : (
+                  <ul className="divide-y divide-line-soft rounded-[12px] border border-line bg-white">
+                    {c.items.map((i) => (
+                      <li
+                        key={i.id}
+                        className="flex flex-wrap items-center gap-3 px-4 py-3 sm:gap-4"
+                      >
+                        <MenuItemImage
+                          image={i.image}
+                          name={pickName(i.name, locale)}
+                          className="size-14 rounded-[10px]"
+                          letterClassName="text-[20px]"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[15px] font-medium">
+                            {i.name.ja}
+                            {i.name.en ? (
+                              <span className="ml-2 text-[13px] text-muted">{i.name.en}</span>
+                            ) : null}
+                          </p>
+                          <p className="text-[12px] text-muted">
+                            {t("adminMenu.taxSummary", {
+                              dineIn: ratePercent(i.taxRateBp),
+                              takeout: ratePercent(i.takeoutTaxRateBp),
+                            })}
+                            {!i.image && (
+                              <span className="ml-2">· {t("adminMenu.photo.none")}</span>
                             )}
                           </p>
-                        )}
-                      </div>
-                      <span className="w-24 text-right text-[15px] font-semibold">
-                        {formatYen(i.priceYen, locale)}
-                      </span>
-                      <button
-                        type="button"
-                        role="switch"
-                        aria-checked={i.isAvailable}
-                        onClick={() =>
-                          void run(() =>
-                            staffApi.send("PATCH", `/menu/items/${i.id}/availability`, {
-                              isAvailable: !i.isAvailable,
-                            }),
-                          )
-                        }
-                        className={`h-9 w-28 rounded-full text-[13px] font-semibold ${i.isAvailable ? "bg-brand-tint text-brand" : "bg-chip text-muted"}`}
-                      >
-                        {i.isAvailable ? t("adminMenu.available") : t("adminMenu.soldOut")}
-                      </button>
-                      <Button
-                        className="h-9 px-3 text-[13px]"
-                        aria-label={t("adminMenu.editNamed", { name: pickName(i.name, locale) })}
-                        onClick={() =>
-                          setEditor({ session: ++editorSessions, mode: "edit", itemId: i.id })
-                        }
-                      >
-                        {t("adminMenu.edit")}
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
+                          {menus.length > 0 && i.isActive && (
+                            <p className="mt-0.5 text-[12px]">
+                              {menusOf(i.id).length === 0 ? (
+                                <span className="font-semibold text-brand-dark">
+                                  {t("adminMenu.onNoMenu")}
+                                </span>
+                              ) : (
+                                <span className="text-ink-2">
+                                  {menusOf(i.id)
+                                    .map((m) => menuName(m.name, locale))
+                                    .join(" · ")}
+                                </span>
+                              )}
+                            </p>
+                          )}
+                        </div>
+                        <span className="w-24 text-right text-[15px] font-semibold">
+                          {formatYen(i.priceYen, locale)}
+                        </span>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={i.isAvailable}
+                          onClick={() =>
+                            void run(() =>
+                              staffApi.send("PATCH", `/menu/items/${i.id}/availability`, {
+                                isAvailable: !i.isAvailable,
+                              }),
+                            )
+                          }
+                          className={`h-9 w-28 rounded-full text-[13px] font-semibold ${i.isAvailable ? "bg-brand-tint text-brand" : "bg-chip text-muted"}`}
+                        >
+                          {i.isAvailable ? t("adminMenu.available") : t("adminMenu.soldOut")}
+                        </button>
+                        <Button
+                          className="h-9 px-3 text-[13px]"
+                          aria-label={t("adminMenu.editNamed", { name: pickName(i.name, locale) })}
+                          onClick={() =>
+                            setEditor({ session: ++editorSessions, mode: "edit", itemId: i.id })
+                          }
+                        >
+                          {t("adminMenu.edit")}
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
             ))}
           </div>
         )}
       </section>
-      {addingCategory && (
-        <Dialog title={t("adminMenu.addCategory")} onClose={() => setAddingCategory(false)}>
-          <form onSubmit={(e) => void createCategory(e)} className="space-y-3">
-            <label className="block text-[14px] font-medium">
-              {t("adminMenu.categoryNameJa")}
-              <input
-                name="nameJa"
-                required
-                maxLength={60}
-                autoFocus
-                className="mt-1 h-11 w-full rounded-[10px] border border-line px-3"
-              />
-            </label>
-            <label className="block text-[14px] font-medium">
-              {t("adminMenu.categoryNameEn")}
-              <input
-                name="nameEn"
-                maxLength={60}
-                className="mt-1 h-11 w-full rounded-[10px] border border-line px-3"
-              />
-            </label>
-            <div className="grid grid-cols-2 gap-2 pt-1">
-              <Button className="h-12" onClick={() => setAddingCategory(false)}>
-                {t("common.cancel")}
-              </Button>
-              <Button type="submit" variant="dark" className="h-12">
-                {t("adminMenu.create")}
-              </Button>
-            </div>
-          </form>
-        </Dialog>
-      )}
       {editor && menu && (editor.mode === "add" || editing) && (
         <ItemDialog
           key={editor.session}
@@ -312,7 +274,81 @@ export default function AdminMenuPage() {
           }}
         />
       )}
+      {addingCategory && menu && (
+        <CategoryDialog
+          // New categories go to the end: the API defaults to sort order 0, which would put them first.
+          nextSortOrder={Math.max(-1, ...menu.categories.map((c) => c.sortOrder)) + 1}
+          onClose={() => setAddingCategory(false)}
+          onSaved={async () => {
+            await load();
+            setAddingCategory(false);
+          }}
+        />
+      )}
     </>
+  );
+}
+
+function CategoryDialog({
+  nextSortOrder,
+  onClose,
+  onSaved,
+}: {
+  nextSortOrder: number;
+  onClose: () => void;
+  onSaved: () => Promise<void>;
+}) {
+  const t = useTranslations();
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function save(e: FormSubmitEvent) {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    setSaving(true);
+    setError(null);
+    try {
+      await staffApi.send("POST", "/menu/categories", {
+        nameJa: field(form, "nameJa"),
+        nameEn: field(form, "nameEn") || null,
+        sortOrder: nextSortOrder,
+      });
+    } catch (err) {
+      setError(t(errorKey(err)));
+      setSaving(false);
+      return;
+    }
+    await onSaved();
+  }
+
+  const inputClass = "mt-1 h-11 w-full rounded-[10px] border border-line px-3";
+  return (
+    <Dialog
+      title={t("adminMenu.addCategory")}
+      onClose={() => {
+        if (!saving) onClose();
+      }}
+    >
+      <form onSubmit={(e) => void save(e)} className="space-y-3">
+        <label className="block text-[14px] font-medium">
+          {t("adminMenu.categoryNameJa")}
+          <input name="nameJa" required maxLength={60} autoFocus className={inputClass} />
+        </label>
+        <label className="block text-[14px] font-medium">
+          {t("adminMenu.categoryNameEn")}
+          <input name="nameEn" maxLength={60} className={inputClass} />
+        </label>
+        {error && <Banner>{error}</Banner>}
+        <div className="grid grid-cols-2 gap-2 pt-1">
+          <Button className="h-12" onClick={onClose} disabled={saving}>
+            {t("common.cancel")}
+          </Button>
+          <Button type="submit" variant="dark" className="h-12" disabled={saving}>
+            {t("adminMenu.create")}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
   );
 }
 

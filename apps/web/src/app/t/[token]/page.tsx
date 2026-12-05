@@ -145,7 +145,8 @@ export default function TableOrderingPage() {
       loadSession();
     } catch (err) {
       const code = err instanceof ApiError ? err.code : "";
-      if (code !== "no_active_session") setMessage({ tone: "error", text: t(errorKey(err)) });
+      if (code === "business_day_closed") setMessage({ tone: "error", text: t("guest.dayClosed") });
+      else if (code !== "no_active_session") setMessage({ tone: "error", text: t(errorKey(err)) });
       loadTable();
     } finally {
       joining.current = false;

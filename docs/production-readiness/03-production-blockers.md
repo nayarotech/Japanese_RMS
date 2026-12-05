@@ -156,6 +156,23 @@ marked **[B]**, which means it blocks delivery only (Milestone B).
   2. A voided receipt is excluded from net sales and shown in a "voids" line.
   3. Cashiers cannot void a settled bill.
 - **Effort:** L.
+- **Status (2026-12-04): partly resolved.** Implemented in Phase 3B.1, not committed or deployed; see
+  [phase-3b-daily-close.md](../production-implementation/phase-3b-daily-close.md).
+  - **Done: solution 1, the daily close.**
+    - Business date by branch time zone and cutoff.
+    - Report contents: gross, net and tax; tax per rate from frozen breakdowns; receipts; channels; payment methods;
+      voids; online cancellations; outstanding tables and online orders.
+    - An audited opening float.
+    - Expected cash, counted cash and the over/short, with a reason required when they differ.
+    - An immutable close snapshot and an owner-only reopen (password re-entry and a reason, audited).
+    - Every write to a closed day is refused.
+    - Acceptance criterion 1 is covered: a test asserts the report total equals `SUM(payments)` for the business date,
+      and the tax per rate equals the frozen breakdowns.
+  - **Still open.**
+    - Solution 2, voiding a settled bill: no reversal record yet. Acceptance criteria 2 and 3 are not met.
+    - Solution 3, receipt history and reprint.
+    - Refunds of paid-then-cancelled online orders: listed as 要返金 only.
+    - The tax presentation still depends on B-08 / Q6.
 
 ## B-08 Tax and receipt rules unapproved **[external]**
 

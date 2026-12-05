@@ -13,6 +13,12 @@ export interface LocationSettings {
   qrOrderingEnabled: boolean;
   receiptHeader: string | null;
   receiptFooter: string | null;
+  address: string | null;
+  phone: string | null;
+  /** Receipt display preferences (Phase 3A), applied when a receipt is issued. */
+  receiptShowRestaurantName: boolean;
+  receiptShowAddress: boolean;
+  receiptShowPhone: boolean;
 }
 
 export async function getLocationSettings(tx: Tx, locationId: string): Promise<LocationSettings> {
@@ -32,6 +38,11 @@ export async function getLocationSettings(tx: Tx, locationId: string): Promise<L
     qrOrderingEnabled: row.qr_ordering_enabled,
     receiptHeader: row.receipt_header,
     receiptFooter: row.receipt_footer,
+    address: row.address,
+    phone: row.phone,
+    receiptShowRestaurantName: row.receipt_show_restaurant_name,
+    receiptShowAddress: row.receipt_show_address,
+    receiptShowPhone: row.receipt_show_phone,
   };
 }
 

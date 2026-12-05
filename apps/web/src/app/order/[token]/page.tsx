@@ -83,6 +83,7 @@ const SHOP_ERRORS = new Set([
   "rate_limited",
   "validation_failed",
   "store_busy",
+  "business_day_closed",
 ]);
 
 function errorText(t: T, err: unknown): string {

@@ -53,12 +53,8 @@ export function recoveryCodeHash(code: string): Buffer {
   return sha256(`recovery:${code.toUpperCase().replace(/[\s-]/g, "")}`);
 }
 
-/** 256-bit one-time link token (base64url, 43 chars). */
-export function newLinkToken(): string {
-  return randomBytes(32).toString("base64url");
-}
-
-export const LINK_TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
+// One implementation for every one-time link (platform setup links and restaurant invitations/resets).
+export { LINK_TOKEN_RE, newLinkToken } from "../../../infrastructure/security/tokens.js";
 
 export function linkTokenHash(token: string): Buffer {
   return sha256(token);

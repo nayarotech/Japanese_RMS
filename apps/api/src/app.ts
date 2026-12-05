@@ -22,6 +22,9 @@ import { paymentRoutes } from "./modules/payments/http/routes.js";
 import { platformRoutes } from "./modules/platform-admin/http/routes.js";
 import { qrOrderingRoutes } from "./modules/qr-ordering/http/routes.js";
 import { storefrontMediaRoutes, storefrontRoutes } from "./modules/storefront/http/routes.js";
+import { settingsRoutes } from "./modules/restaurants/http/settings-routes.js";
+import { reportingRoutes } from "./modules/reporting/http/routes.js";
+import { staffRoutes } from "./modules/staff/http/routes.js";
 import { tableRoutes } from "./modules/tables/http/routes.js";
 import { Errors } from "./shared/errors/app-error.js";
 import { errorHandler } from "./shared/middleware/error-handler.js";
@@ -127,6 +130,11 @@ export function createApp(
   api.use(kitchenRoutes(deps, { afterOnlineTicketChange: syncOnlineOrderFromKitchen }));
   api.use(paymentRoutes(deps));
   api.use(onlineOrderStaffRoutes(deps));
+  // Restaurant staff management (owners): invitations, roles, branches, access, reset links.
+  api.use(staffRoutes(deps));
+  // Restaurant settings (owners change, managers view): restaurant/branch info, hours, tax rates, receipt display.
+  api.use(settingsRoutes(deps));
+  api.use(reportingRoutes(deps));
 
   app.use("/api/v1", api);
   app.use((_req, _res, next) => {
