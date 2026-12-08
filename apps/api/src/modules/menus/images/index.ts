@@ -18,6 +18,13 @@ import type { ObjectStorage } from "../../../infrastructure/storage/object-stora
 import { AppError, Errors } from "../../../shared/errors/app-error.js";
 import type { StaffContext } from "../../../shared/types/access-context.js";
 import { recordAudit } from "../../audit/index.js";
+import { appendOutbox } from "../../../infrastructure/events/outbox.js";
+
+/** Photo changes are visible to customers: same id-only refresh hint as other menu edits. */
+const MENU_CHANGED = {
+  type: "menu.availability.changed",
+  payload: { menuId: null, change: "updated" },
+} as const;
 import { type ProcessedImage, processMenuImage } from "./processing.js";
 
 export {
@@ -171,6 +178,7 @@ export async function setMenuItemImage(
         .executeTakeFirst();
       if (activated.numUpdatedRows !== 1n)
         throw Errors.conflict("image_upload_expired", "Upload took too long, please retry");
+      await appendOutbox(tx, ctx.tenantId, ctx.locationId, MENU_CHANGED);
       await recordAudit(tx, ctx, {
         action: retired > 0 ? "menu.item.image_replaced" : "menu.item.image_added",
         targetType: "menu_item",
@@ -205,6 +213,7 @@ export async function removeMenuItemImage(
     await assertItemInLocation(tx, ctx.locationId, itemId, true);
     const retired = await retireActive(tx, ctx.locationId, itemId);
     if (retired > 0) {
+      await appendOutbox(tx, ctx.tenantId, ctx.locationId, MENU_CHANGED);
       await recordAudit(tx, ctx, {
         action: "menu.item.image_removed",
         targetType: "menu_item",

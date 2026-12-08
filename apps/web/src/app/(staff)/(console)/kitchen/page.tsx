@@ -212,6 +212,13 @@ export default function KitchenPage() {
                                 >
                                   {pickSnapshotName(i.nameJa, i.nameEn, locale)}
                                 </p>
+                                {i.options.length > 0 && (
+                                  <p className="mt-0.5 text-[15px] font-bold text-ink">
+                                    {i.options
+                                      .map((o) => pickSnapshotName(o.nameJa, o.nameEn, locale))
+                                      .join(" / ")}
+                                  </p>
+                                )}
                                 {i.note && (
                                   <p className="mt-0.5 inline-block rounded bg-brand-tint px-1.5 text-[12px] font-semibold text-brand">
                                     {i.note}

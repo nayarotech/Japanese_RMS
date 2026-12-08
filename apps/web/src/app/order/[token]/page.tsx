@@ -31,7 +31,8 @@ import {
 import { ItemSheet, pickDescription } from "../../../features/customer/ItemSheet";
 import { MenuBrowser } from "../../../features/customer/MenuBrowser";
 import { Sheet } from "../../../features/customer/Sheet";
-import { useCart } from "../../../features/customer/cart";
+import { type ResolvedLine, useCart } from "../../../features/customer/cart";
+import { defaultSelection, needsChoice } from "../../../features/customer/options";
 import { MenuTabs } from "../../../features/menus/MenuTabs";
 import {
   ALL_MENUS,
@@ -167,6 +168,8 @@ export default function StorefrontPage() {
   const [type, setType] = useState<FulfillmentType | null>(null);
   const [view, setView] = useState<"menu" | "checkout">("menu");
   const [openItem, setOpenItem] = useState<CustomerMenuItem | null>(null);
+  // A cart line being edited in the item sheet (change options / re-choose after a menu change).
+  const [editLine, setEditLine] = useState<ResolvedLine | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [slot, setSlot] = useState<string | null>(null);
   const [address, setAddress] = useState<DeliveryAddressInput>(emptyAddress);
@@ -233,6 +236,11 @@ export default function StorefrontPage() {
     [store],
   );
   const cart = useCart(`rp_online_cart:${token}`, menuMap, "local");
+  // One tap adds the dish with its default options; a dish that needs a choice opens its sheet instead.
+  const quickAdd = (i: CustomerMenuItem) => {
+    if (needsChoice(i)) setOpenItem(i);
+    else cart.add(i, 1, "", defaultSelection(i));
+  };
   const canOrder = store?.state === "open" && type !== null;
   const signature = `${type ?? ""}|${type === "pickup" ? (slot ?? "") : ""}|${JSON.stringify(cart.orderLines)}`;
   // Any change to what is being priced invalidates the server quote.
@@ -365,6 +373,10 @@ export default function StorefrontPage() {
   const cartPanel = (
     <CartPanel
       cart={cart}
+      onEditOptions={(line) => {
+        setEditLine(line);
+        setCartOpen(false);
+      }}
       totalLabel={tc("online.itemsPreview")}
       footnote={tc("online.feesAtCheckout")}
       action={checkoutButton}
@@ -470,7 +482,7 @@ export default function StorefrontPage() {
             canOrder={canOrder}
             quantityOf={cart.quantityOf}
             onOpen={setOpenItem}
-            onQuickAdd={(i) => cart.add(i, 1, "")}
+            onQuickAdd={quickAdd}
             before={
               featured.length > 0 ? (
                 <FeaturedRail
@@ -478,7 +490,7 @@ export default function StorefrontPage() {
                   canOrder={canOrder}
                   quantityOf={cart.quantityOf}
                   onOpen={setOpenItem}
-                  onQuickAdd={(i) => cart.add(i, 1, "")}
+                  onQuickAdd={quickAdd}
                 />
               ) : undefined
             }
@@ -517,9 +529,30 @@ export default function StorefrontPage() {
           orderHint={orderHint}
           priceNote={store.pricesIncludeTax === false ? null : tc("taxIncluded")}
           onClose={() => setOpenItem(null)}
-          onAdd={(q, note) => {
-            cart.add(openItem, q, note);
+          onAdd={(q, note, optionIds) => {
+            cart.add(openItem, q, note, optionIds);
             setOpenItem(null);
+          }}
+        />
+      )}
+      {editLine?.item && (
+        <ItemSheet
+          key={editLine.key}
+          item={editLine.item}
+          canOrder={canOrder}
+          orderHint={orderHint}
+          priceNote={null}
+          initial={{
+            quantity: editLine.quantity,
+            note: editLine.note,
+            optionIds: editLine.optionIds,
+          }}
+          onClose={() => setEditLine(null)}
+          onAdd={(q, note, optionIds) => {
+            cart.setOptions(editLine.key, optionIds);
+            cart.setQuantity(editLine.key, q);
+            cart.setNote(editLine.key, note);
+            setEditLine(null);
           }}
         />
       )}

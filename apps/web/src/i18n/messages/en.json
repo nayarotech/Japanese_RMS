@@ -77,7 +77,9 @@
     "revokeGuests": "Sign out guest phones",
     "revokeGuestsConfirm": "Sign out all phones ordering for this table? Guests can scan the QR again to keep ordering.",
     "viewOrders": "View orders",
-    "empty": "No tables yet. Add your first table to start seating guests."
+    "empty": "No tables yet. Add your first table to start seating guests.",
+    "planEnded": "Plan ended",
+    "planUntil": "Plan until {time}"
   },
   "pos": {
     "search": "Search by name or code",
@@ -111,7 +113,26 @@
     "notAvailableNow": "Some items are not available at this time (menu hours). The menu has been refreshed.",
     "staleLines": "{count, plural, one {# item} other {# items}} in this order {count, plural, one {is} other {are}} no longer available at this time.",
     "removeStale": "Remove them",
-    "lineNotAvailableNow": "Not available at this time"
+    "lineNotAvailableNow": "Not available at this time",
+    "addWithOptions": "Add",
+    "plan": {
+      "start": "Start plan",
+      "persons": "{count, plural, one {# guest} other {# guests}}",
+      "ended": "Time up · guest ordering stopped",
+      "lastOrder": "Last orders · {minutes} min left",
+      "left": "{minutes} min left · LO {lo} · ends {end}",
+      "changePersons": "Guests",
+      "extend30": "+30 min",
+      "cancel": "Cancel plan",
+      "noPlans": "No active plans. Create one in Menu.",
+      "planLine": "{price}/person · {minutes} min · LO {lo} min before",
+      "personsLabel": "Guests",
+      "charge": "Plan charge {amount}",
+      "startConfirm": "Start",
+      "cancelConfirm": "Cancel the plan and void its charge.",
+      "cancelReason": "Reason",
+      "included": "In plan ¥0"
+    }
   },
   "source": {
     "STAFF_POS": "POS",
@@ -227,7 +248,8 @@
     "chipNoOrders": "No orders yet",
     "billRequested": "Bill requested",
     "dining": "Dining",
-    "openTable": "{table}: open order"
+    "openTable": "{table}: open order",
+    "chipCalling": "Calling"
   },
   "adminTables": {
     "title": "Table QR codes",
@@ -305,7 +327,103 @@
     "noCategories": "No categories yet. Create a category (e.g. Drinks, Mains) first, then add items to it.",
     "emptyCategory": "No items in this category yet. Use “Add item” and pick this category.",
     "categoryNameJa": "Category name (Japanese)",
-    "categoryNameEn": "Category name (English, optional)"
+    "categoryNameEn": "Category name (English, optional)",
+    "hidden": "Hidden",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "editCategory": "Edit category",
+    "categoryVisible": "Show to customers and on the POS",
+    "deleteCategory": "Delete this category",
+    "deleteCategoryNotEmpty": "A category with items cannot be deleted (hide it instead)",
+    "descriptionJa": "Description (Japanese)",
+    "descriptionEn": "Description (English)",
+    "tags": "Tags",
+    "allergenHint": "Bold: the 8 allergens that must be labeled.",
+    "optionGroups": {
+      "button": "Options",
+      "title": "Option groups",
+      "intro": "Reusable choices such as rice size, noodle firmness or toppings, shared by many items. Tap a choice to mark it sold out.",
+      "empty": "No option groups yet.",
+      "inactive": "inactive",
+      "usedBy": "Used by {count} items",
+      "tapToSellOut": "Tap to mark sold out",
+      "tapToRestock": "Tap to put back on sale",
+      "add": "Add option group",
+      "edit": "Edit option group",
+      "single": "Choose 1",
+      "multiple": "Choose up to {max}",
+      "required": "Required",
+      "optional": "Optional",
+      "nameJa": "Group name (Japanese)",
+      "nameEn": "Group name (English)",
+      "requiredLabel": "Required (must choose)",
+      "multipleLabel": "Allow multiple",
+      "min": "Min",
+      "max": "Max",
+      "activeLabel": "Active",
+      "optionNameJa": "Choice (Japanese)",
+      "optionNameEn": "Choice (English)",
+      "delta": "Price change (¥)",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "removeOption": "Remove choice",
+      "default": "Selected by default",
+      "addOption": "Add choice",
+      "deltaHint": "Tax-inclusive price change in whole yen (e.g. Large 100, Small -50).",
+      "errNoOptions": "Enter at least one choice.",
+      "errMaxMin": "Max must be at least Min.",
+      "errMinOptions": "Min is more than the number of choices.",
+      "errDelta": "Price changes must be whole yen.",
+      "errDefaults": "More default choices than Max.",
+      "errDuplicate": "Two choices have the same name.",
+      "delete": "Delete (removed from {count} items)",
+      "attach": "Options",
+      "noneYet": "No option groups yet. Create them with “Options” at the top of this screen."
+    },
+    "plans": {
+      "button": "Plans",
+      "title": "All-you-can-eat / drink plans",
+      "intro": "Set a price per person and a time limit. Tables on a plan see only its items, at ¥0. The last-order notice appears the chosen number of minutes before the end.",
+      "empty": "No plans yet",
+      "inactive": "off",
+      "summary": "{price}/person · {minutes} min · LO {lo} min before end · {count} items",
+      "add": "Add plan",
+      "edit": "Edit plan",
+      "nameJa": "Name (Japanese)",
+      "nameEn": "Name (English)",
+      "pricePerPerson": "Per person (tax incl., ¥)",
+      "duration": "Time limit (min)",
+      "lastOrder": "Last order (min before end)",
+      "taxRate": "Tax rate",
+      "taxNote": "Prices are tax-inclusive whole yen. No service charge.",
+      "activeLabel": "Offer on the POS",
+      "items": "Included items",
+      "itemsSelected": "{count} selected",
+      "all": "Select all",
+      "none": "Clear",
+      "delete": "Delete",
+      "errName": "Enter a plan name",
+      "errPrice": "Enter a whole number of yen (0 or more)",
+      "errDuration": "The time limit must be 10–1440 minutes",
+      "errLastOrder": "Last order must be shorter than the time limit",
+      "errTax": "Choose a tax rate"
+    },
+    "preview": {
+      "show": "Preview",
+      "hide": "Close preview",
+      "title": "Customer screen preview",
+      "language": "Language",
+      "time": "Time",
+      "now": "Now",
+      "lunch": "Lunch 12:00",
+      "dinner": "Dinner 19:00",
+      "date": "Date",
+      "showHidden": "Show hidden items",
+      "plan": "Plan",
+      "noPlan": "None",
+      "frameTitle": "Table QR ordering screen preview",
+      "note": "Exactly what guests see. Nothing is ordered from the preview. It refreshes after every save."
+    }
   },
   "guest": {
     "table": "Table {name}",
@@ -338,7 +456,12 @@
     "conflict": "This was changed by someone else. The screen has been refreshed.",
     "notFound": "Not found.",
     "online_handover_required": "Online orders are handed over from the Online screen.",
-    "businessDayClosed": "This business day is closed, so nothing can be changed. The owner must reopen it."
+    "businessDayClosed": "This business day is closed, so nothing can be changed. The owner must reopen it.",
+    "planAlreadyRunning": "A plan is already running on this table.",
+    "planInactive": "This plan is not offered now.",
+    "planInUse": "A plan that has been used can't be deleted. Turn it off instead.",
+    "planTimeOver": "The plan's time limit is over.",
+    "itemNotInPlan": "Some items are not included in the plan."
   },
   "onlineStatus": {
     "pending_acceptance": "Awaiting acceptance",
@@ -711,7 +834,42 @@
     "menuCount": "{count, plural, one {# item} other {# items}}",
     "noResultsTitle": "No matching dishes",
     "cartButton": "Your order, {count, plural, =0 {empty} one {# item} other {# items}}",
-    "itemsTimeChanged": "Some dishes are no longer available for the selected ordering time. Remove them or choose something else, then send your order again."
+    "itemsTimeChanged": "Some dishes are no longer available for the selected ordering time. Remove them or choose something else, then send your order again.",
+    "options": {
+      "required": "Required",
+      "optional": "Optional",
+      "chooseExactly": "Choose {count}",
+      "chooseBetween": "Choose {min}–{max}",
+      "chooseUpTo": "Choose up to {count}",
+      "pleaseChoose": "Please make a choice",
+      "chooseRequired": "Choose required options",
+      "update": "Update",
+      "soldOut": "Sold out",
+      "lineChanged": "The options for this dish changed. Please choose again.",
+      "rechoose": "Choose again",
+      "change": "Change options"
+    },
+    "hiddenInPreview": "Hidden (guests can't see it)",
+    "plan": {
+      "lastOrderAt": "Last order at {time}",
+      "lastOrderNow": "Last orders now",
+      "ended": "Time is up. Ordering has closed.",
+      "left": "Left",
+      "minutes": "{count} min",
+      "persons": "{count, plural, one {# guest} other {# guests}}",
+      "itemNotInPlan": "Some items are not included in your plan. Please ask our staff."
+    },
+    "callStaff": {
+      "button": "Call staff",
+      "calling": "Calling…",
+      "sent": "We've called a member of staff. They'll be right with you.",
+      "wait": "Staff are on their way. Please wait a moment."
+    },
+    "preview": {
+      "badge": "PREVIEW",
+      "noOrders": "Preview mode: orders are not sent.",
+      "callStaff": "Preview mode: staff are not called."
+    }
   },
   "storefrontAdmin": {
     "title": "Storefront",
@@ -1187,6 +1345,32 @@
       "onlineHoursNote": "Online ordering hours and delivery settings are on the Online screen.",
       "floatTitle": "Default opening float",
       "floatHelp": "Shown first each day when the opening float is confirmed. The actual amount is confirmed every day."
+    },
+    "demo": {
+      "title": "Demo data",
+      "description": "A realistic demo menu with photos, options, a lunch menu and all-you-can-eat / drink plans. Choose whether to add it next to your menu or start fresh with it.",
+      "includes": {
+        "menu": "Izakaya / set-meal menu: 9 categories, 30 dishes (photos, ja/en descriptions, tags, allergens)",
+        "options": "Options (rice portion, noodle firmness, toppings, spice level …)",
+        "lunch": "Lunch-set menu (11:00–15:00, lunch prices)",
+        "plans": "All-you-can-eat 90 min and all-you-can-drink 120 min plans",
+        "tables": "Table layout (only if the branch has fewer than 4 tables)"
+      },
+      "button": "Add demo data",
+      "adding": "Adding…",
+      "confirm": "Add the demo menu, options and plans to this branch? Existing data stays as it is.",
+      "done": "Added {items} dishes ({photos} photos), {categories} categories, {plans} plans and {tables} tables. See them in Menu.",
+      "alreadyPresent": "Demo data has already been added to this branch.",
+      "photosCompleted": "Demo data is already in this branch. Added {photos} missing photos.",
+      "addTitle": "Add demo data only",
+      "addBody": "Adds the demo menu next to your current menu. Nothing you have is changed. Pressing it again only fills in missing demo photos.",
+      "freshTitle": "Fresh start with demo data",
+      "freshBody": "Clears this branch's menu (dishes, categories, options, menus, plans), then adds the demo. Dishes with past orders are hidden in “Archived”, not deleted. Orders, sales, tables and settings stay.",
+      "freshButton": "Fresh start",
+      "freshConfirm": "Clear this branch's current menu and replace it with the demo menu? Dishes with sales history are archived; everything else on the menu is removed. This cannot be undone.",
+      "resetDone": "Previous menu: {deleted} dishes removed, {archived} archived.",
+      "openTables": "Some tables are still open. Check them out or close them before starting fresh.",
+      "note": "Photos are freely licensed images from Wikimedia Commons. Edit or hide anything afterwards in Menu."
     }
   },
   "places": {
@@ -1362,5 +1546,49 @@
       "changed": "This business day was changed by someone else. Showing the latest."
     },
     "unclosedDays": "Not closed yet"
+  },
+  "menuTags": {
+    "recommended": "Recommended",
+    "popular": "Popular",
+    "new": "New",
+    "spicy": "Spicy"
+  },
+  "allergens": {
+    "title": "Allergens",
+    "note": "Kitchen equipment is shared. Please ask staff for details.",
+    "shrimp": "Shrimp",
+    "crab": "Crab",
+    "walnut": "Walnut",
+    "wheat": "Wheat",
+    "buckwheat": "Buckwheat",
+    "egg": "Egg",
+    "milk": "Milk",
+    "peanut": "Peanut",
+    "almond": "Almond",
+    "abalone": "Abalone",
+    "squid": "Squid",
+    "salmon_roe": "Salmon roe",
+    "orange": "Orange",
+    "cashew": "Cashew",
+    "kiwi": "Kiwi",
+    "beef": "Beef",
+    "sesame": "Sesame",
+    "salmon": "Salmon",
+    "mackerel": "Mackerel",
+    "soybean": "Soybean",
+    "chicken": "Chicken",
+    "banana": "Banana",
+    "pork": "Pork",
+    "matsutake": "Matsutake",
+    "peach": "Peach",
+    "yam": "Yam",
+    "apple": "Apple",
+    "gelatin": "Gelatin"
+  },
+  "staffCall": {
+    "title": "Staff calls",
+    "calling": "{table} is calling",
+    "waited": "{minutes} min ago",
+    "ack": "Respond"
   }
 }

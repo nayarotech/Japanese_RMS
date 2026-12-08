@@ -32,6 +32,14 @@ import {
   validMenuTab,
 } from "../../../../../features/menus/availability";
 import { useStaff } from "../../../../../features/staff/StaffProvider";
+import { OptionPickerDialog } from "../../../../../features/menu/OptionPickerDialog";
+import { PosPlanPanel } from "../../../../../features/menu/PosPlanPanel";
+import { usePlanClock } from "../../../../../features/customer/plan";
+import {
+  checkSelection,
+  sameOptions,
+  selectedOptionNames,
+} from "../../../../../features/customer/options";
 import { ApiError, errorKey, newIdempotencyKey, staffApi } from "../../../../../lib/api";
 import { randomId } from "../../../../../lib/random-id";
 import {
@@ -48,6 +56,7 @@ interface CartLine {
   item: MenuItemDto;
   quantity: number;
   note: string;
+  optionIds: string[];
 }
 
 const MAX_NOTE = 140;
@@ -71,6 +80,8 @@ export default function PosPage() {
   const [message, setMessage] = useState<{ tone: "error" | "ok"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [voidTarget, setVoidTarget] = useState<{ id: string; prepared: boolean } | null>(null);
+  // Option picker: a new line for `item`, or re-choosing the options of an existing line.
+  const [picking, setPicking] = useState<{ item: MenuItemDto; lineKey?: string } | null>(null);
   const [voidReason, setVoidReason] = useState("");
   // One idempotency key per cart submission: retries after a network error never double-order.
   const submitKey = useRef<string>(newIdempotencyKey());
@@ -117,10 +128,11 @@ export default function PosPage() {
   );
 
   const menuView = validMenuTab(menu?.availability, menuTab);
-  const orderableIds = useMemo(
-    () => new Set((menu?.categories ?? []).flatMap((c) => c.items.map((i) => i.id))),
+  const menuById = useMemo(
+    () => new Map((menu?.categories ?? []).flatMap((c) => c.items.map((i) => [i.id, i] as const))),
     [menu],
   );
+  const orderableIds = useMemo(() => new Set(menuById.keys()), [menuById]);
   const items = useMemo(() => {
     const all = filterByMenu(menu?.categories ?? [], menu?.availability, menuView).flatMap((c) =>
       c.items.filter((i) => i.isActive),
@@ -137,15 +149,36 @@ export default function PosPage() {
   }, [menu, menuView, category, query]);
 
   const addItem = (item: MenuItemDto) => {
+    const optionIds: string[] = [];
     if (!item.isAvailable) return;
+    // Items with options always go through the picker (rice size, toppings ...).
+    if (item.optionGroups.length > 0) {
+      setPicking({ item });
+      return;
+    }
     setCart((c) => {
-      // Merge only into an existing line WITHOUT a note; lines with notes always stay separate.
-      const plain = c.find((l) => l.item.id === item.id && l.note === "");
+      // Merge only into an existing line WITHOUT a note and with the same options; others stay separate.
+      const plain = c.find(
+        (l) => l.item.id === item.id && l.note === "" && sameOptions(l.optionIds, optionIds),
+      );
       if (plain)
         return c.map((l) => (l === plain ? { ...l, quantity: Math.min(99, l.quantity + 1) } : l));
-      return [...c, { key: randomId(), item, quantity: 1, note: "" }];
+      return [...c, { key: randomId(), item, quantity: 1, note: "", optionIds }];
     });
     setTab("cart");
+  };
+  // A running plan makes its items ¥0 (options included) until time is up; the server decides on submit.
+  const planClock = usePlanClock(detail?.plan ?? null, detail?.serverTime);
+  const planItems = useMemo(
+    () => new Set(detail?.plan && planClock?.phase !== "ended" ? detail.plan.itemIds : []),
+    [detail?.plan, planClock?.phase],
+  );
+  /** Line unit price from the CURRENT menu (time-of-day price + option deltas); null = options no longer valid. */
+  const unitOf = (l: CartLine) => {
+    const current = menuById.get(l.item.id) ?? l.item;
+    const c = checkSelection(current, l.optionIds);
+    if (!c.ok) return null;
+    return planItems.has(l.item.id) ? 0 : c.unitPriceYen;
   };
   const updateLine = (key: string, patch: Partial<CartLine>) =>
     setCart((c) =>
@@ -153,8 +186,8 @@ export default function PosPage() {
     );
 
   // Lines whose item left the orderable menu since it was added (e.g. lunch ended): flagged, never sent silently.
-  const stale = menu ? cart.filter((l) => !orderableIds.has(l.item.id)) : [];
-  const previewTotal = cart.reduce((s, l) => s + l.item.priceYen * l.quantity, 0);
+  const stale = menu ? cart.filter((l) => !orderableIds.has(l.item.id) || unitOf(l) === null) : [];
+  const previewTotal = cart.reduce((s, l) => s + (unitOf(l) ?? 0) * l.quantity, 0);
   const session = detail?.session;
   const canOrder = session?.status === "open" && can("orders.create");
 
@@ -171,6 +204,7 @@ export default function PosPage() {
             menuItemId: l.item.id,
             quantity: l.quantity,
             note: l.note.trim() || null,
+            optionIds: l.optionIds,
           })),
         },
         { idempotencyKey: submitKey.current },
@@ -303,7 +337,13 @@ export default function PosPage() {
                   {pickName(i.name, locale)}
                 </span>
                 <span className="block px-3 pb-3 text-[15px] font-bold">
-                  {i.isAvailable ? formatYen(i.priceYen, locale) : t("pos.soldOut")}
+                  {!i.isAvailable ? (
+                    t("pos.soldOut")
+                  ) : planItems.has(i.id) ? (
+                    <span className="text-brand">{t("pos.plan.included")}</span>
+                  ) : (
+                    formatYen(i.priceYen, locale)
+                  )}
                 </span>
               </button>
             ))}
@@ -332,6 +372,20 @@ export default function PosPage() {
               {t("pos.submitted")} ({detail.orders.length})
             </button>
           </div>
+          {(detail.plan || (session.status === "open" && can("orders.create"))) && (
+            <div className="px-5 pt-3">
+              <PosPlanPanel
+                sessionId={sessionId}
+                plan={detail.plan}
+                serverTime={detail.serverTime}
+                guestCount={session.guestCount}
+                timeZone={me.location.timeZone}
+                canStart={session.status === "open" && can("orders.create")}
+                canEdit={session.status === "open" && can("orders.edit")}
+                onChanged={loadDetail}
+              />
+            </div>
+          )}
           {session.status !== "open" && (
             <div className="px-5 pt-3">
               <Banner tone="info">
@@ -353,7 +407,11 @@ export default function PosPage() {
                 <button
                   type="button"
                   className="font-bold underline underline-offset-2"
-                  onClick={() => setCart((c) => c.filter((l) => orderableIds.has(l.item.id)))}
+                  onClick={() =>
+                    setCart((c) =>
+                      c.filter((l) => orderableIds.has(l.item.id) && unitOf(l) !== null),
+                    )
+                  }
                 >
                   {t("pos.removeStale")}
                 </button>
@@ -372,13 +430,34 @@ export default function PosPage() {
                         <p className="truncate text-[14px] font-medium">
                           {pickName(l.item.name, locale)}
                         </p>
+                        {l.optionIds.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setPicking({ item: l.item, lineKey: l.key })}
+                            className="block max-w-full truncate text-left text-[12px] font-semibold text-ink-2 underline decoration-line underline-offset-2"
+                          >
+                            {selectedOptionNames(
+                              menuById.get(l.item.id) ?? l.item,
+                              l.optionIds,
+                              (n) => pickName(n, locale),
+                            ).join(" / ")}
+                          </button>
+                        )}
                         {!orderableIds.has(l.item.id) ? (
                           <p className="text-[12px] font-semibold text-brand-dark">
                             {t("pos.lineNotAvailableNow")}
                           </p>
+                        ) : unitOf(l) === null ? (
+                          <button
+                            type="button"
+                            onClick={() => setPicking({ item: l.item, lineKey: l.key })}
+                            className="text-[12px] font-semibold text-brand-dark underline"
+                          >
+                            {t("customer.options.lineChanged")}
+                          </button>
                         ) : (
                           <p className="text-[12px] text-muted">
-                            {t("pos.unit", { price: formatYen(l.item.priceYen, locale) })}
+                            {t("pos.unit", { price: formatYen(unitOf(l) ?? 0, locale) })}
                           </p>
                         )}
                       </div>
@@ -388,7 +467,7 @@ export default function PosPage() {
                         labels={{ dec: t("common.decrease"), inc: t("common.increase") }}
                       />
                       <span className="w-16 text-right text-[14px] font-semibold">
-                        {formatYen(l.item.priceYen * l.quantity, locale)}
+                        {formatYen((unitOf(l) ?? 0) * l.quantity, locale)}
                       </span>
                     </div>
                     {noteOpen === l.key || l.note ? (
@@ -436,6 +515,13 @@ export default function PosPage() {
                       <span className="w-6 font-semibold">×{i.quantity}</span>
                       <span className="min-w-0 flex-1">
                         {pickSnapshotName(i.nameJa, i.nameEn, locale)}
+                        {i.options.length > 0 && (
+                          <span className="block text-[12px] text-muted">
+                            {i.options
+                              .map((o) => pickSnapshotName(o.nameJa, o.nameEn, locale))
+                              .join(" / ")}
+                          </span>
+                        )}
                         {i.note && (
                           <span className="ml-1 rounded bg-brand-tint px-1.5 text-[11px] font-semibold text-brand">
                             {i.note}
@@ -443,11 +529,15 @@ export default function PosPage() {
                         )}
                       </span>
                       <span className="text-[11px] text-muted">
-                        {t(
-                          `kitchenStatus.${i.status === "voided" ? "voided" : (i.kitchenStatus ?? "queued")}`,
-                        )}
+                        {i.lineKind === "plan"
+                          ? formatYen(i.lineTotalYen, locale)
+                          : t(
+                              `kitchenStatus.${i.status === "voided" ? "voided" : (i.kitchenStatus ?? "queued")}`,
+                            )}
                       </span>
                       {i.status === "active" &&
+                        // The plan charge is changed from the plan panel (persons / cancel), not voided here.
+                        i.lineKind !== "plan" &&
                         can("orders.edit") &&
                         // Sent dishes are cooking at once: only managers (orders.void_prepared) may void them.
                         (i.kitchenStatus === "queued" || can("orders.void_prepared")) &&
@@ -520,6 +610,36 @@ export default function PosPage() {
           </div>
         </aside>
       </div>
+      {picking && (
+        <OptionPickerDialog
+          item={menuById.get(picking.item.id) ?? picking.item}
+          initial={cart.find((l) => l.key === picking.lineKey)?.optionIds}
+          onClose={() => setPicking(null)}
+          onConfirm={(optionIds) => {
+            const target = picking;
+            setPicking(null);
+            if (target.lineKey) updateLine(target.lineKey, { optionIds });
+            else
+              setCart((c) => {
+                const same = c.find(
+                  (l) =>
+                    l.item.id === target.item.id &&
+                    l.note === "" &&
+                    sameOptions(l.optionIds, optionIds),
+                );
+                if (same)
+                  return c.map((l) =>
+                    l === same ? { ...l, quantity: Math.min(99, l.quantity + 1) } : l,
+                  );
+                return [
+                  ...c,
+                  { key: randomId(), item: target.item, quantity: 1, note: "", optionIds },
+                ];
+              });
+            setTab("cart");
+          }}
+        />
+      )}
       {voidTarget && (
         <Dialog title={t("pos.void")} onClose={() => setVoidTarget(null)}>
           <p className="text-[14px] text-ink-2">{t("pos.voidConfirm")}</p>

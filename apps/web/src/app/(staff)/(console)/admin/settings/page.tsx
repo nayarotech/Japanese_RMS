@@ -18,11 +18,12 @@ import {
   ReceiptSection,
   RestaurantSection,
 } from "../../../../../features/settings/InfoSections";
+import { DemoDataSection } from "../../../../../features/settings/DemoDataSection";
 import { TaxSection } from "../../../../../features/settings/TaxSection";
 import { useStaff } from "../../../../../features/staff/StaffProvider";
 import { errorKey, staffApi } from "../../../../../lib/api";
 
-const SECTIONS = ["restaurant", "branch", "hours", "tax", "receipt", "other"] as const;
+const SECTIONS = ["restaurant", "branch", "hours", "tax", "receipt", "other", "demo"] as const;
 
 export default function SettingsPage() {
   const t = useTranslations();
@@ -81,7 +82,7 @@ export default function SettingsPage() {
         {!s ? (
           !error && <Spinner label={t("common.loading")} />
         ) : (
-          <div className="mx-auto max-w-4xl space-y-5">
+          <div className="w-full space-y-5">
             <div
               className="rounded-[12px] border border-ink bg-white px-4 py-3 text-[15px]"
               data-testid="settings-branch"
@@ -101,17 +102,21 @@ export default function SettingsPage() {
                 </a>
               ))}
             </nav>
-            <RestaurantSection s={s} reload={reload} onDirty={onDirty} />
-            <BranchSection s={s} reload={reload} onDirty={onDirty} />
-            <HoursSection s={s} reload={reload} onDirty={onDirty} />
-            <TaxSection s={s} reload={reload} />
-            <ReceiptSection s={s} reload={reload} onDirty={onDirty} />
-            <OtherSection
-              s={s}
-              reload={reload}
-              onDirty={onDirty}
-              canStorefront={can("storefront.manage")}
-            />
+            {/* Full width: sections side by side on wide screens. */}
+            <div className="grid items-start gap-5 xl:grid-cols-2">
+              <RestaurantSection s={s} reload={reload} onDirty={onDirty} />
+              <BranchSection s={s} reload={reload} onDirty={onDirty} />
+              <HoursSection s={s} reload={reload} onDirty={onDirty} />
+              <TaxSection s={s} reload={reload} />
+              <ReceiptSection s={s} reload={reload} onDirty={onDirty} />
+              <OtherSection
+                s={s}
+                reload={reload}
+                onDirty={onDirty}
+                canStorefront={can("storefront.manage")}
+              />
+              <DemoDataSection canManage={s.permissions.canManage && can("menu.manage")} />
+            </div>
           </div>
         )}
       </section>

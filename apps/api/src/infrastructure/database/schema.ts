@@ -273,6 +273,7 @@ export interface TableSessionsTable {
   closed_at: NullableTimestamp;
   closed_by: string | null;
   version: Generated<number>;
+  staff_called_at: ColumnType<Date | null, Date | null | undefined, Date | null>;
 }
 export interface GuestSessionsTable {
   id: Generated<string>;
@@ -314,6 +315,97 @@ export interface MenuItemsTable {
   version: Generated<number>;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
+  tags: ColumnType<string[], string[] | undefined, string[]>;
+  allergens: ColumnType<string[], string[] | undefined, string[]>;
+}
+/** One chosen option as snapshotted on an order line (names in every language, price delta in yen). */
+export interface OrderItemOptionSnapshot {
+  groupId: string;
+  groupNameJa: string;
+  groupNameEn: string | null;
+  optionId: string;
+  nameJa: string;
+  nameEn: string | null;
+  priceDeltaYen: number;
+}
+export interface MenuOptionGroupsTable {
+  id: Generated<string>;
+  tenant_id: string;
+  location_id: string;
+  name_ja: string;
+  name_en: string | null;
+  min_select: Generated<number>;
+  max_select: Generated<number>;
+  is_active: Generated<boolean>;
+  sort_order: Generated<number>;
+  version: Generated<number>;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+export interface MenuOptionsTable {
+  id: Generated<string>;
+  tenant_id: string;
+  location_id: string;
+  group_id: string;
+  name_ja: string;
+  name_en: string | null;
+  price_delta_yen: Generated<number>;
+  is_default: Generated<boolean>;
+  is_available: Generated<boolean>;
+  sort_order: Generated<number>;
+  created_at: Generated<Date>;
+}
+export interface MenuItemOptionGroupsTable {
+  tenant_id: string;
+  location_id: string;
+  menu_item_id: string;
+  group_id: string;
+  sort_order: Generated<number>;
+}
+export interface MenuPlansTable {
+  id: Generated<string>;
+  tenant_id: string;
+  location_id: string;
+  name_ja: string;
+  name_en: string | null;
+  description_ja: string | null;
+  description_en: string | null;
+  price_per_person_yen: number;
+  tax_rate_id: string;
+  duration_minutes: number;
+  last_order_minutes: Generated<number>;
+  is_active: Generated<boolean>;
+  sort_order: Generated<number>;
+  version: Generated<number>;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+export interface MenuPlanItemsTable {
+  tenant_id: string;
+  location_id: string;
+  plan_id: string;
+  menu_item_id: string;
+}
+export interface TableSessionPlansTable {
+  id: Generated<string>;
+  tenant_id: string;
+  location_id: string;
+  table_session_id: string;
+  plan_id: string;
+  name_ja: string;
+  name_en: string | null;
+  price_per_person_yen: number;
+  persons: number;
+  tax_rate_bp: number;
+  started_at: Date;
+  last_order_at: Date;
+  ends_at: Date;
+  status: Generated<"active" | "finished" | "cancelled">;
+  started_by: string;
+  cancelled_at: ColumnType<Date | null, Date | null | undefined, Date | null>;
+  cancelled_by: string | null;
+  version: Generated<number>;
+  created_at: Generated<Date>;
 }
 export interface MenuItemTranslationsTable {
   tenant_id: string;
@@ -433,13 +525,17 @@ export interface OrderItemsTable {
   location_id: string;
   order_id: string;
   table_session_id: string | null;
-  menu_item_id: string;
+  menu_item_id: string | null;
   name_ja: string;
   name_en: string | null;
   unit_price_yen: number;
   quantity: number;
   line_total_yen: ColumnType<number, never, never>;
   tax_rate_bp: number;
+  base_price_yen: number | null;
+  line_kind: Generated<"item" | "plan">;
+  session_plan_id: string | null;
+  options: ColumnType<OrderItemOptionSnapshot[], OrderItemOptionSnapshot[] | undefined, never>;
   note: string | null;
   status: Generated<"active" | "voided">;
   voided_at: NullableTimestamp;
@@ -472,6 +568,7 @@ export interface KitchenTicketItemsTable {
   name_en: string | null;
   quantity: number;
   note: string | null;
+  options: ColumnType<OrderItemOptionSnapshot[], OrderItemOptionSnapshot[] | undefined, never>;
   status: Generated<KitchenItemStatus>;
   started_at: NullableTimestamp;
   ready_at: NullableTimestamp;
@@ -835,6 +932,12 @@ export interface Database {
   menus: MenusTable;
   menu_schedules: MenuSchedulesTable;
   menu_item_assignments: MenuItemAssignmentsTable;
+  menu_option_groups: MenuOptionGroupsTable;
+  menu_options: MenuOptionsTable;
+  menu_item_option_groups: MenuItemOptionGroupsTable;
+  menu_plans: MenuPlansTable;
+  menu_plan_items: MenuPlanItemsTable;
+  table_session_plans: TableSessionPlansTable;
   storefront_profiles: StorefrontProfilesTable;
   storefront_featured_items: StorefrontFeaturedItemsTable;
   storefront_images: StorefrontImagesTable;

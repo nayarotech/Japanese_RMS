@@ -17,6 +17,8 @@ export interface RateLimitConfig {
   loginPerEmail: RateLimitRule;
   guestJoinPerIp: RateLimitRule;
   guestOrderPerSession: RateLimitRule;
+  /** 呼び出し (call staff) from a table: one tap per guest device per window. */
+  guestStaffCallPerSession: RateLimitRule;
   publicReadPerIp: RateLimitRule;
   staffMutationPerSession: RateLimitRule;
   onlineOrderPerIp: RateLimitRule;
@@ -42,6 +44,7 @@ export const DEFAULT_RATE_LIMITS: RateLimitConfig = {
   loginPerEmail: { points: 5, durationSeconds: 300 },
   guestJoinPerIp: { points: 10, durationSeconds: 600 },
   guestOrderPerSession: { points: 10, durationSeconds: 60 },
+  guestStaffCallPerSession: { points: 1, durationSeconds: 30 },
   publicReadPerIp: { points: 300, durationSeconds: 60 },
   staffMutationPerSession: { points: 120, durationSeconds: 60 },
   // Online ordering anti-spam (public, unauthenticated). Phone keys are hashed before use.
@@ -104,6 +107,7 @@ export function createRateLimiters(
     loginPerEmail: make("loginPerEmail"),
     guestJoinPerIp: make("guestJoinPerIp"),
     guestOrderPerSession: make("guestOrderPerSession"),
+    guestStaffCallPerSession: make("guestStaffCallPerSession"),
     publicReadPerIp: make("publicReadPerIp"),
     staffMutationPerSession: make("staffMutationPerSession"),
     onlineOrderPerIp: make("onlineOrderPerIp"),

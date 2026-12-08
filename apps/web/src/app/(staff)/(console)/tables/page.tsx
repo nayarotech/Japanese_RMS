@@ -15,6 +15,7 @@ import {
   Spinner,
   Stepper,
 } from "../../../../components/ui";
+import { StaffCalls } from "../../../../features/floor/StaffCalls";
 import { useStaff } from "../../../../features/staff/StaffProvider";
 import { errorKey, staffApi } from "../../../../lib/api";
 import { formatTime, formatYen, minutesSince } from "../../../../lib/format";
@@ -50,6 +51,7 @@ export default function TablesPage() {
       "table.session.opened",
       "table.session.updated",
       "table.session.closed",
+      "table.staff_called",
       "order.created",
       "order.updated",
       "kitchen.item.status_changed",
@@ -143,6 +145,25 @@ export default function TablesPage() {
           {error && (
             <div className="mb-4">
               <Banner>{error}</Banner>
+            </div>
+          )}
+          {tables?.some((x) => x.session?.staffCalledAt) && (
+            <div className="mb-4">
+              <StaffCalls
+                nowMs={Date.now()}
+                onDone={load}
+                calls={tables.flatMap((x) =>
+                  x.session?.staffCalledAt
+                    ? [
+                        {
+                          tableSessionId: x.session.id,
+                          tableName: x.name,
+                          staffCalledAt: x.session.staffCalledAt,
+                        },
+                      ]
+                    : [],
+                )}
+              />
             </div>
           )}
           {!tables ? (
@@ -416,6 +437,17 @@ function TableCard({
         <span className="text-[20px] font-bold">{table.name}</span>
         <StateBadge state={table.state} t={t} />
       </div>
+      {table.session?.plan && (
+        <span
+          className={`mt-1 w-fit max-w-full truncate rounded-full px-2 py-0.5 text-[11px] font-bold ${table.session.plan.phase === "running" ? "bg-white/70 text-brand-dark" : "bg-brand text-white"}`}
+        >
+          {table.session.plan.phase === "ended"
+            ? t("tables.planEnded")
+            : t("tables.planUntil", {
+                time: formatTime(table.session.plan.endsAt, locale),
+              })}
+        </span>
+      )}
       <span
         className={`text-[14px] ${table.state === "bill_requested" ? "text-white/80" : "text-muted"}`}
       >

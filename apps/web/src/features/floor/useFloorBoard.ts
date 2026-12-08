@@ -20,6 +20,7 @@ const EVENTS: readonly RealtimeEvent[] = [
   "table.session.opened",
   "table.session.updated",
   "table.session.closed",
+  "table.staff_called",
   "checkout.completed",
 ];
 

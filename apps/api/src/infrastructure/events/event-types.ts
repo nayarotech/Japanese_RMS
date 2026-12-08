@@ -21,6 +21,11 @@ export type DomainEvent =
       payload: { tableSessionId: string; tableId: string; status: string };
     }
   | {
+      /** A guest tapped 呼び出し (call staff) on the table tablet. Cleared via table.session.updated on acknowledge. */
+      type: "table.staff_called";
+      payload: { tableSessionId: string; tableId: string; tableName: string };
+    }
+  | {
       type: "table.session.closed";
       payload: { tableSessionId: string; tableId: string; tableName: string };
     }

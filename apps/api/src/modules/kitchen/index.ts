@@ -5,8 +5,10 @@
  * Tickets come from dine-in orders (table session + table name) and from accepted online orders (no table; shown by
  * order number, with a due time). Online tickets are handed over by the online-orders workflow, never "served" at a table.
  */
+import { sql } from "kysely";
 import type { Tx } from "../../infrastructure/database/db.js";
 import type {
+  OrderItemOptionSnapshot,
   KitchenItemStatus,
   KitchenTicketStatus,
   OrderSource,
@@ -47,7 +49,18 @@ export interface NewTicketItem {
   nameEn: string | null;
   quantity: number;
   note: string | null;
+  /** Chosen options (snapshot from the order line). */
+  options?: readonly OrderItemOptionSnapshot[] | undefined;
 }
+
+/** Option names as the kitchen and floor show them (no prices). */
+export interface KitchenOptionView {
+  nameJa: string;
+  nameEn: string | null;
+}
+
+const toKitchenOptions = (o: readonly OrderItemOptionSnapshot[]): KitchenOptionView[] =>
+  o.map((x) => ({ nameJa: x.nameJa, nameEn: x.nameEn }));
 
 export interface KitchenItemView {
   id: string;
@@ -56,6 +69,7 @@ export interface KitchenItemView {
   nameEn: string | null;
   quantity: number;
   note: string | null;
+  options: KitchenOptionView[];
   status: KitchenItemStatus;
   version: number;
 }
@@ -121,6 +135,7 @@ export async function createTicket(
         name_en: i.nameEn,
         quantity: i.quantity,
         note: i.note,
+        options: sql<OrderItemOptionSnapshot[]>`${JSON.stringify(i.options ?? [])}::jsonb`,
         status: "preparing" as const,
         started_at: startedAt,
       })),
@@ -172,6 +187,7 @@ async function loadTickets(
       "name_en",
       "quantity",
       "note",
+      "options",
       "status",
       "version",
     ])
@@ -201,6 +217,7 @@ async function loadTickets(
         nameEn: i.name_en,
         quantity: i.quantity,
         note: i.note,
+        options: toKitchenOptions(i.options),
         status: i.status,
         version: i.version,
       })),
@@ -479,6 +496,7 @@ export interface FloorItemView {
   nameEn: string | null;
   quantity: number;
   note: string | null;
+  options: KitchenOptionView[];
   status: "queued" | "preparing" | "ready";
   orderedAt: Date;
   startedAt: Date | null;
@@ -497,6 +515,8 @@ export interface FloorTableView {
   readyCount: number;
   preparingCount: number;
   servedCount: number;
+  /** A guest's unanswered 呼び出し (call staff). */
+  staffCalledAt: Date | null;
 }
 
 /**
@@ -522,6 +542,7 @@ export async function getFloorBoard(tx: Tx, locationId: string) {
         "i.name_en",
         "i.quantity",
         "i.note",
+        "i.options",
         "i.status",
         "i.started_at",
         "i.ready_at",
@@ -571,6 +592,7 @@ export async function getFloorBoard(tx: Tx, locationId: string) {
             nameEn: r.name_en,
             quantity: r.quantity,
             note: r.note,
+            options: toKitchenOptions(r.options),
             status: r.status,
             orderedAt: r.created_at,
             startedAt: r.started_at,
@@ -600,6 +622,7 @@ export async function getFloorBoard(tx: Tx, locationId: string) {
       readyCount: sum(ready, x.id),
       preparingCount: sum(preparing, x.id),
       servedCount: servedBy.get(x.id) ?? 0,
+      staffCalledAt: x.staffCalledAt,
     }))
     .sort((a, b) => a.tableName.localeCompare(b.tableName, "ja", { numeric: true }));
 

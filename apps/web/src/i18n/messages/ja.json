@@ -77,7 +77,9 @@
     "revokeGuests": "お客様の端末をログアウト",
     "revokeGuestsConfirm": "このテーブルで注文中のすべての端末をログアウトしますか？お客様はQRを読み取り直すと注文を続けられます。",
     "viewOrders": "注文を見る",
-    "empty": "テーブルがまだありません。最初のテーブルを追加しましょう。"
+    "empty": "テーブルがまだありません。最初のテーブルを追加しましょう。",
+    "planEnded": "プラン終了",
+    "planUntil": "プラン〜{time}"
   },
   "pos": {
     "search": "名前またはコードで検索",
@@ -111,7 +113,26 @@
     "notAvailableNow": "提供時間外の商品があります。メニューを更新しました。",
     "staleLines": "この注文の{count}品は現在の時間帯には提供できません。",
     "removeStale": "削除する",
-    "lineNotAvailableNow": "提供時間外"
+    "lineNotAvailableNow": "提供時間外",
+    "addWithOptions": "追加",
+    "plan": {
+      "start": "プランを開始",
+      "persons": "{count}名",
+      "ended": "時間終了 · お客様の注文は停止中",
+      "lastOrder": "ラストオーダー中 · 残り{minutes}分",
+      "left": "残り{minutes}分 · LO {lo} · 終了 {end}",
+      "changePersons": "人数変更",
+      "extend30": "30分延長",
+      "cancel": "プラン取消",
+      "noPlans": "有効なプランがありません。メニュー管理で作成してください。",
+      "planLine": "{price}/名 · {minutes}分 · LO {lo}分前",
+      "personsLabel": "人数",
+      "charge": "プラン料金 {amount}",
+      "startConfirm": "開始する",
+      "cancelConfirm": "プランを取り消し、プラン料金を取消します。",
+      "cancelReason": "理由",
+      "included": "プラン ¥0"
+    }
   },
   "source": {
     "STAFF_POS": "POS",
@@ -227,7 +248,8 @@
     "chipNoOrders": "注文なし",
     "billRequested": "お会計待ち",
     "dining": "お食事中",
-    "openTable": "{table}の注文を開く"
+    "openTable": "{table}の注文を開く",
+    "chipCalling": "呼び出し"
   },
   "adminTables": {
     "title": "テーブルQRコード",
@@ -305,7 +327,103 @@
     "noCategories": "カテゴリがまだありません。まずカテゴリ（例：ドリンク、メイン）を作成してから商品を追加してください。",
     "emptyCategory": "このカテゴリにはまだ商品がありません。「商品を追加」からこのカテゴリを選んでください。",
     "categoryNameJa": "カテゴリ名（日本語）",
-    "categoryNameEn": "カテゴリ名（英語・任意）"
+    "categoryNameEn": "カテゴリ名（英語・任意）",
+    "hidden": "非表示",
+    "moveUp": "上へ",
+    "moveDown": "下へ",
+    "editCategory": "カテゴリを編集",
+    "categoryVisible": "お客様とPOSに表示する",
+    "deleteCategory": "このカテゴリを削除",
+    "deleteCategoryNotEmpty": "商品があるカテゴリは削除できません（非表示にできます）",
+    "descriptionJa": "説明（日本語）",
+    "descriptionEn": "説明（英語）",
+    "tags": "タグ",
+    "allergenHint": "太字は表示義務のある特定原材料（8品目）です。",
+    "optionGroups": {
+      "button": "オプション",
+      "title": "オプショングループ",
+      "intro": "ご飯の量・麺のかたさ・トッピングなど、複数の商品で使い回せる選択肢です。選択肢をタップすると品切れを切り替えられます。",
+      "empty": "まだオプショングループがありません。",
+      "inactive": "無効",
+      "usedBy": "{count}商品で使用",
+      "tapToSellOut": "タップで品切れにする",
+      "tapToRestock": "タップで販売を再開",
+      "add": "オプショングループを追加",
+      "edit": "オプショングループを編集",
+      "single": "1つ選択",
+      "multiple": "{max}つまで選択",
+      "required": "必須",
+      "optional": "任意",
+      "nameJa": "グループ名（日本語）",
+      "nameEn": "グループ名（英語）",
+      "requiredLabel": "必須（必ず選ぶ）",
+      "multipleLabel": "複数選択できる",
+      "min": "最少",
+      "max": "最大",
+      "activeLabel": "有効",
+      "optionNameJa": "選択肢（日本語）",
+      "optionNameEn": "選択肢（英語）",
+      "delta": "価格差（円）",
+      "moveUp": "上へ",
+      "moveDown": "下へ",
+      "removeOption": "選択肢を削除",
+      "default": "初期選択",
+      "addOption": "選択肢を追加",
+      "deltaHint": "税込の価格差を整数の円で入力します（例：大盛り 100、少なめ -50）。",
+      "errNoOptions": "選択肢を1つ以上入力してください。",
+      "errMaxMin": "最大は最少以上にしてください。",
+      "errMinOptions": "最少が選択肢の数を超えています。",
+      "errDelta": "価格差は整数の円で入力してください。",
+      "errDefaults": "初期選択が最大数を超えています。",
+      "errDuplicate": "同じ名前の選択肢があります。",
+      "delete": "削除（{count}商品から外れます）",
+      "attach": "オプション",
+      "noneYet": "オプショングループがまだありません。メニュー画面上部の「オプション」から作成できます。"
+    },
+    "plans": {
+      "button": "食べ放題・プラン",
+      "title": "食べ放題・飲み放題プラン",
+      "intro": "1名あたりの料金と制限時間を設定します。プラン中のテーブルでは、含まれる商品だけが¥0で表示されます。ラストオーダーの案内は終了前の指定した時間に表示されます。",
+      "empty": "プランはまだありません",
+      "inactive": "停止中",
+      "summary": "{price}/名 · {minutes}分 · LO 終了{lo}分前 · {count}品",
+      "add": "プランを追加",
+      "edit": "プランを編集",
+      "nameJa": "プラン名（日本語）",
+      "nameEn": "プラン名（英語）",
+      "pricePerPerson": "1名あたり（税込・円）",
+      "duration": "制限時間（分）",
+      "lastOrder": "LO（終了の何分前）",
+      "taxRate": "税率",
+      "taxNote": "料金は税込の整数円です。サービス料はかかりません。",
+      "activeLabel": "POSで選べるようにする",
+      "items": "含まれる商品",
+      "itemsSelected": "{count}品選択中",
+      "all": "すべて選択",
+      "none": "選択解除",
+      "delete": "削除",
+      "errName": "プラン名を入力してください",
+      "errPrice": "料金は0以上の整数（円）で入力してください",
+      "errDuration": "制限時間は10〜1440分です",
+      "errLastOrder": "LOは制限時間より短くしてください",
+      "errTax": "税率を選んでください"
+    },
+    "preview": {
+      "show": "プレビュー",
+      "hide": "プレビューを閉じる",
+      "title": "お客様画面のプレビュー",
+      "language": "言語",
+      "time": "時刻",
+      "now": "現在",
+      "lunch": "ランチ 12:00",
+      "dinner": "ディナー 19:00",
+      "date": "日付",
+      "showHidden": "非表示の商品も表示",
+      "plan": "プラン",
+      "noPlan": "なし",
+      "frameTitle": "テーブルQR注文画面のプレビュー",
+      "note": "実際のお客様画面と同じ内容です。プレビューから注文は送信されません。保存すると自動で更新されます。"
+    }
   },
   "guest": {
     "table": "テーブル {name}",
@@ -338,7 +456,12 @@
     "conflict": "他のスタッフが変更しました。画面を更新しました。",
     "notFound": "見つかりません。",
     "online_handover_required": "ネット注文の受け渡しはネット注文画面から行ってください。",
-    "businessDayClosed": "この営業日は締め済みのため変更できません。オーナーが再開する必要があります。"
+    "businessDayClosed": "この営業日は締め済みのため変更できません。オーナーが再開する必要があります。",
+    "planAlreadyRunning": "このテーブルではすでにプランが進行中です。",
+    "planInactive": "このプランは現在提供していません。",
+    "planInUse": "使用済みのプランは削除できません。停止してください。",
+    "planTimeOver": "プランの制限時間が終了しました。",
+    "itemNotInPlan": "プランに含まれない商品があります。"
   },
   "onlineStatus": {
     "pending_acceptance": "承認待ち",
@@ -711,7 +834,42 @@
     "menuCount": "{count}品",
     "noResultsTitle": "一致する料理がありません",
     "cartButton": "ご注文内容（{count}点）",
-    "itemsTimeChanged": "選択したご注文時間帯にはご注文いただけない料理があります。削除するか別の料理をお選びのうえ、もう一度送信してください。"
+    "itemsTimeChanged": "選択したご注文時間帯にはご注文いただけない料理があります。削除するか別の料理をお選びのうえ、もう一度送信してください。",
+    "options": {
+      "required": "必須",
+      "optional": "任意",
+      "chooseExactly": "{count}つ選択してください",
+      "chooseBetween": "{min}〜{max}つ選択",
+      "chooseUpTo": "{count}つまで選択できます",
+      "pleaseChoose": "選択してください",
+      "chooseRequired": "必須項目を選択",
+      "update": "変更する",
+      "soldOut": "品切れ",
+      "lineChanged": "選択内容が変更されました。選び直してください",
+      "rechoose": "選び直す",
+      "change": "オプションを変更"
+    },
+    "hiddenInPreview": "非表示（お客様には見えません）",
+    "plan": {
+      "lastOrderAt": "ラストオーダー {time}",
+      "lastOrderNow": "ラストオーダーの時間です",
+      "ended": "お時間になりました。ご注文の受付を終了しました。",
+      "left": "残り",
+      "minutes": "{count}分",
+      "persons": "{count}名様",
+      "itemNotInPlan": "プランに含まれない商品があります。スタッフにお声がけください。"
+    },
+    "callStaff": {
+      "button": "呼び出し",
+      "calling": "呼び出し中",
+      "sent": "スタッフを呼び出しました。少々お待ちください。",
+      "wait": "スタッフを呼び出し中です。少々お待ちください。"
+    },
+    "preview": {
+      "badge": "プレビュー",
+      "noOrders": "プレビューモードのため、注文は送信されません。",
+      "callStaff": "プレビューモードのため、呼び出しは送信されません。"
+    }
   },
   "storefrontAdmin": {
     "title": "店舗ページ",
@@ -1187,6 +1345,32 @@
       "onlineHoursNote": "ネット注文の受付時間と配達の設定は「ネット注文」画面にあります。",
       "floatTitle": "釣銭準備金の標準額",
       "floatHelp": "毎日、釣銭準備金を確認するときに最初に表示される金額です。実際の金額はその日ごとに確認します。"
+    },
+    "demo": {
+      "title": "デモデータ",
+      "description": "写真・オプション・ランチメニュー・食べ放題/飲み放題プラン付きの、本番に近いデモメニューです。今のメニューに追加するか、デモで新規スタートするかを選べます。",
+      "includes": {
+        "menu": "居酒屋・定食メニュー 9カテゴリ・30品（写真、日本語/英語の説明、タグ、アレルゲン付き）",
+        "options": "オプション（ご飯の量・麺のかたさ・トッピング・辛さ など）",
+        "lunch": "ランチ定食メニュー（11:00〜15:00、ランチ価格）",
+        "plans": "食べ放題 90分・飲み放題 120分 プラン",
+        "tables": "テーブル配置（テーブルが4卓未満の場合のみ）"
+      },
+      "button": "デモデータを追加",
+      "adding": "追加中…",
+      "confirm": "この店舗にデモ用のメニュー・オプション・プランを追加します。よろしいですか？（既存データはそのまま残ります）",
+      "done": "{items}品（写真{photos}枚）・{categories}カテゴリ・{plans}プラン・{tables}卓を追加しました。メニュー管理で確認できます。",
+      "alreadyPresent": "この店舗にはすでにデモデータが追加されています。",
+      "photosCompleted": "デモデータは追加済みです。不足していた写真を{photos}枚追加しました。",
+      "addTitle": "デモデータを追加のみ",
+      "addBody": "現在のメニューはそのままに、デモメニューを追加します。もう一度押すと、不足しているデモ写真だけを補います。",
+      "freshTitle": "デモデータで新規スタート",
+      "freshBody": "この店舗のメニュー（商品・カテゴリ・オプション・メニュー・プラン）を消去してから、デモを追加します。注文履歴のある商品は削除せず「過去のメニュー」に非表示で残します。注文・売上・テーブル・設定はそのままです。",
+      "freshButton": "新規スタート",
+      "freshConfirm": "この店舗の現在のメニューを消去し、デモメニューに置き換えますか？売上履歴のある商品はアーカイブされ、それ以外は削除されます。元に戻せません。",
+      "resetDone": "以前のメニュー：{deleted}品を削除、{archived}品をアーカイブしました。",
+      "openTables": "利用中のテーブルがあります。会計またはクローズしてから新規スタートしてください。",
+      "note": "写真はWikimedia Commonsの自由ライセンス画像です。追加後はメニュー管理から自由に編集・非表示にできます。"
     }
   },
   "places": {
@@ -1362,5 +1546,49 @@
       "changed": "この営業日は別の操作で更新されました。最新の内容を表示しています。"
     },
     "unclosedDays": "未締めの営業日"
+  },
+  "menuTags": {
+    "recommended": "おすすめ",
+    "popular": "人気",
+    "new": "新商品",
+    "spicy": "辛い"
+  },
+  "allergens": {
+    "title": "アレルギー物質",
+    "note": "店舗の調理器具は共用です。詳しくはスタッフにお尋ねください。",
+    "shrimp": "えび",
+    "crab": "かに",
+    "walnut": "くるみ",
+    "wheat": "小麦",
+    "buckwheat": "そば",
+    "egg": "卵",
+    "milk": "乳",
+    "peanut": "落花生",
+    "almond": "アーモンド",
+    "abalone": "あわび",
+    "squid": "いか",
+    "salmon_roe": "いくら",
+    "orange": "オレンジ",
+    "cashew": "カシューナッツ",
+    "kiwi": "キウイフルーツ",
+    "beef": "牛肉",
+    "sesame": "ごま",
+    "salmon": "さけ",
+    "mackerel": "さば",
+    "soybean": "大豆",
+    "chicken": "鶏肉",
+    "banana": "バナナ",
+    "pork": "豚肉",
+    "matsutake": "まつたけ",
+    "peach": "もも",
+    "yam": "やまいも",
+    "apple": "りんご",
+    "gelatin": "ゼラチン"
+  },
+  "staffCall": {
+    "title": "呼び出し",
+    "calling": "{table} から呼び出し",
+    "waited": "{minutes}分経過",
+    "ack": "対応する"
   }
 }

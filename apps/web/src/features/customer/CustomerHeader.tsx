@@ -54,10 +54,13 @@ export function CustomerHeader({
   name,
   subtitle,
   action,
+  hideLangToggle = false,
 }: {
   logo: MenuImageDto | null;
   name: string;
   subtitle?: ReactNode;
+  /** The admin preview switches language from outside the frame. */
+  hideLangToggle?: boolean;
   /** Right-side action before the language switch (e.g. the cart button). */
   action?: ReactNode;
 }) {
@@ -76,7 +79,7 @@ export function CustomerHeader({
             </div>
           )}
         </div>
-        <LangToggle compact />
+        {!hideLangToggle && <LangToggle compact />}
         {action}
       </div>
     </header>

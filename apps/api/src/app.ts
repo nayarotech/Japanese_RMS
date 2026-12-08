@@ -20,7 +20,8 @@ import {
 import { orderRoutes } from "./modules/orders/http/routes.js";
 import { paymentRoutes } from "./modules/payments/http/routes.js";
 import { platformRoutes } from "./modules/platform-admin/http/routes.js";
-import { qrOrderingRoutes } from "./modules/qr-ordering/http/routes.js";
+import { demoDataRoutes } from "./modules/demo-data/http/routes.js";
+import { customerPreviewRoutes, qrOrderingRoutes } from "./modules/qr-ordering/http/routes.js";
 import { storefrontMediaRoutes, storefrontRoutes } from "./modules/storefront/http/routes.js";
 import { settingsRoutes } from "./modules/restaurants/http/settings-routes.js";
 import { reportingRoutes } from "./modules/reporting/http/routes.js";
@@ -122,6 +123,7 @@ export function createApp(
   // Everything below requires an authenticated staff session (and CSRF on mutations).
   api.use(requireStaff(deps));
   api.use(tableRoutes(deps));
+  api.use(customerPreviewRoutes(deps));
   // Online ordering hours feed the admin menu preview (injected: no menus -> online-orders import).
   api.use(menuRoutes(deps, { onlineHours: getOnlineHours }));
   api.use(storefrontRoutes(deps));
@@ -134,6 +136,7 @@ export function createApp(
   api.use(staffRoutes(deps));
   // Restaurant settings (owners change, managers view): restaurant/branch info, hours, tax rates, receipt display.
   api.use(settingsRoutes(deps));
+  api.use(demoDataRoutes(deps));
   api.use(reportingRoutes(deps));
 
   app.use("/api/v1", api);

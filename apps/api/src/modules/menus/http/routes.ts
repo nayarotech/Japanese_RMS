@@ -6,10 +6,28 @@ import { parse } from "../../../shared/http/validate.js";
 import { localParts, zonedToUtc } from "../../../shared/time/zoned.js";
 import { recordAudit } from "../../audit/index.js";
 import { requirePermission } from "../../authorization/index.js";
+import { appendOutbox } from "../../../infrastructure/events/outbox.js";
+import type { StaffContext } from "../../../shared/types/access-context.js";
 import { hasFeature, requireFeature } from "../../entitlements/index.js";
 import { staff } from "../../identity/http/middleware.js";
 import { ensureTaxRate, getLocationSettings, listTaxRates } from "../../restaurants/index.js";
 import {
+  createPlan,
+  deletePlan,
+  listPlans,
+  updatePlan,
+  ALLERGEN_CODES,
+  MAX_OPTIONS_PER_GROUP,
+  MENU_ITEM_TAG_CODES,
+  createOptionGroup,
+  deleteCategory,
+  deleteOptionGroup,
+  listOptionGroups,
+  reorderCategories,
+  reorderItems,
+  setOptionAvailability,
+  updateCategory,
+  updateOptionGroup,
   AVAILABILITY_MODES,
   MAX_ITEMS_PER_MENU,
   MENU_TYPES,
@@ -51,7 +69,69 @@ const ItemBody = z.strictObject({
   descriptionJa: z.string().trim().max(300).nullish(),
   descriptionEn: z.string().trim().max(300).nullish(),
   sortOrder: z.int().min(0).max(100_000).optional(),
+  tags: z.array(z.enum(MENU_ITEM_TAG_CODES)).max(MENU_ITEM_TAG_CODES.length).optional(),
+  allergens: z.array(z.enum(ALLERGEN_CODES)).max(ALLERGEN_CODES.length).optional(),
+  /** Ordered option groups to attach (omitted on update = unchanged). */
+  optionGroupIds: z.array(z.uuid()).max(10).optional(),
 });
+
+const PlanBody = z.strictObject({
+  nameJa: z.string().trim().min(1).max(60),
+  nameEn: z.string().trim().min(1).max(60).nullish(),
+  descriptionJa: z.string().trim().max(300).nullish(),
+  descriptionEn: z.string().trim().max(300).nullish(),
+  pricePerPersonYen: z.int().min(0).max(10_000_000),
+  taxRateId: z.uuid(),
+  durationMinutes: z.int().min(10).max(1440),
+  lastOrderMinutes: z.int().min(0).max(720),
+  isActive: z.boolean().optional(),
+  sortOrder: z.int().min(0).max(100_000).optional(),
+  itemIds: z.array(z.uuid()).max(2000),
+});
+
+const CategoryBody = z.strictObject({
+  nameJa: z.string().trim().min(1).max(60),
+  nameEn: z.string().trim().min(1).max(60).nullish(),
+  isActive: z.boolean().optional(),
+});
+
+const OptionGroupBody = z
+  .strictObject({
+    nameJa: z.string().trim().min(1).max(60),
+    nameEn: z.string().trim().min(1).max(60).nullish(),
+    minSelect: z.int().min(0).max(20),
+    maxSelect: z.int().min(1).max(20),
+    isActive: z.boolean().optional(),
+    sortOrder: z.int().min(0).max(100_000).optional(),
+    options: z
+      .array(
+        z.strictObject({
+          id: z.uuid().optional(),
+          nameJa: z.string().trim().min(1).max(60),
+          nameEn: z.string().trim().min(1).max(60).nullish(),
+          priceDeltaYen: z.int().min(-1_000_000).max(1_000_000),
+          isDefault: z.boolean().optional(),
+          isAvailable: z.boolean().optional(),
+        }),
+      )
+      .min(1)
+      .max(MAX_OPTIONS_PER_GROUP),
+  })
+  .refine((g) => g.maxSelect >= g.minSelect, {
+    path: ["maxSelect"],
+    message: "must be >= minSelect",
+  });
+
+/**
+ * Any change customers or the POS can see (price, sold out, new item, order, options): a realtime hint so open table
+ * menus, POS screens and the admin preview refetch the server-resolved menu. Id-only payload.
+ */
+async function emitMenuChanged(tx: Tx, ctx: StaffContext): Promise<void> {
+  await appendOutbox(tx, ctx.tenantId, ctx.locationId, {
+    type: "menu.availability.changed",
+    payload: { menuId: null, change: "updated" },
+  });
+}
 
 const StartTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const EndTime = z.string().regex(/^(([01]\d|2[0-3]):[0-5]\d|24:00)$/);
@@ -131,6 +211,7 @@ export function menuRoutes(deps: AppDeps, hooks: MenuRouteHooks = {}): Router {
     await withTenantTransaction(deps.db, ctx, async (tx) => {
       await requireFeature(tx, ctx.locationId, "dine_in_pos");
       await setItemAvailability(tx, ctx.locationId, id, isAvailable);
+      await emitMenuChanged(tx, ctx);
       await recordAudit(tx, ctx, {
         action: "menu.item.availability_changed",
         targetType: "menu_item",
@@ -155,6 +236,7 @@ export function menuRoutes(deps: AppDeps, hooks: MenuRouteHooks = {}): Router {
     const id = await withTenantTransaction(deps.db, ctx, async (tx) => {
       await requireFeature(tx, ctx.locationId, "dine_in_pos");
       const categoryId = await createCategory(tx, ctx.tenantId, ctx.locationId, body);
+      await emitMenuChanged(tx, ctx);
       await recordAudit(tx, ctx, {
         action: "menu.category.created",
         targetType: "menu_category",
@@ -177,6 +259,7 @@ export function menuRoutes(deps: AppDeps, hooks: MenuRouteHooks = {}): Router {
       await requireFeature(tx, ctx.locationId, "dine_in_pos");
       const itemId = await createMenuItem(tx, ctx.tenantId, ctx.locationId, body);
       const menus = await assignNewItem(tx, ctx, itemId, menuIds);
+      await emitMenuChanged(tx, ctx);
       await recordAudit(tx, ctx, {
         action: "menu.item.created",
         targetType: "menu_item",
@@ -199,11 +282,240 @@ export function menuRoutes(deps: AppDeps, hooks: MenuRouteHooks = {}): Router {
     await withTenantTransaction(deps.db, ctx, async (tx) => {
       await requireFeature(tx, ctx.locationId, "dine_in_pos");
       await updateMenuItem(tx, ctx.tenantId, ctx.locationId, id, body.version, body);
+      await emitMenuChanged(tx, ctx);
       await recordAudit(tx, ctx, {
         action: "menu.item.updated",
         targetType: "menu_item",
         targetId: id,
         metadata: { priceYen: body.priceYen },
+      });
+    });
+    res.status(204).end();
+  });
+
+  // ---------------------------------------------------------------- categories: edit, show/hide, delete, reorder
+
+  r.patch("/menu/categories/:id", async (req, res) => {
+    const ctx = staff(req);
+    requirePermission(ctx, "menu.manage");
+    const id = parse(Id, req.params["id"]);
+    const body = parse(CategoryBody, req.body);
+    await withTenantTransaction(deps.db, ctx, async (tx) => {
+      await requireFeature(tx, ctx.locationId, "dine_in_pos");
+      await updateCategory(tx, ctx.tenantId, ctx.locationId, id, body);
+      await emitMenuChanged(tx, ctx);
+      await recordAudit(tx, ctx, {
+        action: "menu.category.updated",
+        targetType: "menu_category",
+        targetId: id,
+        metadata: { isActive: body.isActive ?? null },
+      });
+    });
+    res.status(204).end();
+  });
+
+  r.delete("/menu/categories/:id", async (req, res) => {
+    const ctx = staff(req);
+    requirePermission(ctx, "menu.manage");
+    const id = parse(Id, req.params["id"]);
+    await withTenantTransaction(deps.db, ctx, async (tx) => {
+      await requireFeature(tx, ctx.locationId, "dine_in_pos");
+      await deleteCategory(tx, ctx.locationId, id);
+      await emitMenuChanged(tx, ctx);
+      await recordAudit(tx, ctx, {
+        action: "menu.category.deleted",
+        targetType: "menu_category",
+        targetId: id,
+      });
+    });
+    res.status(204).end();
+  });
+
+  r.put("/menu/categories/order", async (req, res) => {
+    const ctx = staff(req);
+    requirePermission(ctx, "menu.manage");
+    const { categoryIds } = parse(
+      z.strictObject({ categoryIds: z.array(z.uuid()).max(500) }),
+      req.body,
+    );
+    await withTenantTransaction(deps.db, ctx, async (tx) => {
+      await requireFeature(tx, ctx.locationId, "dine_in_pos");
+      await reorderCategories(tx, ctx.locationId, categoryIds);
+      await emitMenuChanged(tx, ctx);
+      await recordAudit(tx, ctx, {
+        action: "menu.category.reordered",
+        targetType: "location",
+        targetId: ctx.locationId,
+      });
+    });
+    res.status(204).end();
+  });
+
+  r.put("/menu/categories/:id/items/order", async (req, res) => {
+    const ctx = staff(req);
+    requirePermission(ctx, "menu.manage");
+    const id = parse(Id, req.params["id"]);
+    const { itemIds } = parse(z.strictObject({ itemIds: z.array(z.uuid()).max(2000) }), req.body);
+    await withTenantTransaction(deps.db, ctx, async (tx) => {
+      await requireFeature(tx, ctx.locationId, "dine_in_pos");
+      await reorderItems(tx, ctx.locationId, id, itemIds);
+      await emitMenuChanged(tx, ctx);
+      await recordAudit(tx, ctx, {
+        action: "menu.item.reordered",
+        targetType: "menu_category",
+        targetId: id,
+      });
+    });
+    res.status(204).end();
+  });
+
+  // ---------------------------------------------------------------- plans (食べ放題 / 飲み放題 / コース)
+
+  r.get("/menu/plans", async (req, res) => {
+    const ctx = staff(req);
+    requirePermission(ctx, "menu.view");
+    const activeOnly = req.query["active"] === "1";
+    const plans = await withTenantTransaction(deps.db, ctx, (tx) =>
+      listPlans(tx, ctx.locationId, { activeOnly }),
+    );
+    res.json({ plans });
+  });
+
+  r.post("/menu/plans", async (req, res) => {
+    const ctx = staff(req);
+    requirePermission(ctx, "menu.manage");
+    const body = parse(PlanBody, req.body);
+    const id = await withTenantTransaction(deps.db, ctx, async (tx) => {
+      await requireFeature(tx, ctx.locationId, "dine_in_pos");
+      const planId = await createPlan(tx, ctx.tenantId, ctx.locationId, body);
+      await recordAudit(tx, ctx, {
+        action: "menu.plan.created",
+        targetType: "menu_plan",
+        targetId: planId,
+        metadata: { pricePerPersonYen: body.pricePerPersonYen },
+      });
+      return planId;
+    });
+    res.status(201).json({ id });
+  });
+
+  r.put("/menu/plans/:id", async (req, res) => {
+    const ctx = staff(req);
+    requirePermission(ctx, "menu.manage");
+    const id = parse(Id, req.params["id"]);
+    const { version, ...body } = parse(PlanBody.extend({ version: z.int().min(1) }), req.body);
+    await withTenantTransaction(deps.db, ctx, async (tx) => {
+      await requireFeature(tx, ctx.locationId, "dine_in_pos");
+      await updatePlan(tx, ctx.tenantId, ctx.locationId, id, version, body);
+      await emitMenuChanged(tx, ctx);
+      await recordAudit(tx, ctx, {
+        action: "menu.plan.updated",
+        targetType: "menu_plan",
+        targetId: id,
+        metadata: { pricePerPersonYen: body.pricePerPersonYen },
+      });
+    });
+    res.status(204).end();
+  });
+
+  r.delete("/menu/plans/:id", async (req, res) => {
+    const ctx = staff(req);
+    requirePermission(ctx, "menu.manage");
+    const id = parse(Id, req.params["id"]);
+    const { version } = parse(z.strictObject({ version: z.int().min(1) }), req.body);
+    await withTenantTransaction(deps.db, ctx, async (tx) => {
+      await requireFeature(tx, ctx.locationId, "dine_in_pos");
+      await deletePlan(tx, ctx.locationId, id, version);
+      await recordAudit(tx, ctx, {
+        action: "menu.plan.deleted",
+        targetType: "menu_plan",
+        targetId: id,
+      });
+    });
+    res.status(204).end();
+  });
+
+  // ---------------------------------------------------------------- option groups (reusable)
+
+  r.get("/menu/option-groups", async (req, res) => {
+    const ctx = staff(req);
+    requirePermission(ctx, "menu.view");
+    const groups = await withTenantTransaction(deps.db, ctx, (tx) =>
+      listOptionGroups(tx, ctx.locationId),
+    );
+    res.json({ groups });
+  });
+
+  r.post("/menu/option-groups", async (req, res) => {
+    const ctx = staff(req);
+    requirePermission(ctx, "menu.manage");
+    const body = parse(OptionGroupBody, req.body);
+    const id = await withTenantTransaction(deps.db, ctx, async (tx) => {
+      await requireFeature(tx, ctx.locationId, "dine_in_pos");
+      const groupId = await createOptionGroup(tx, ctx.tenantId, ctx.locationId, body);
+      await recordAudit(tx, ctx, {
+        action: "menu.option_group.created",
+        targetType: "menu_option_group",
+        targetId: groupId,
+      });
+      return groupId;
+    });
+    res.status(201).json({ id });
+  });
+
+  r.put("/menu/option-groups/:id", async (req, res) => {
+    const ctx = staff(req);
+    requirePermission(ctx, "menu.manage");
+    const id = parse(Id, req.params["id"]);
+    const { version, ...body } = parse(
+      z.intersection(OptionGroupBody, z.object({ version: z.int().min(1) })),
+      req.body,
+    );
+    await withTenantTransaction(deps.db, ctx, async (tx) => {
+      await requireFeature(tx, ctx.locationId, "dine_in_pos");
+      await updateOptionGroup(tx, ctx.tenantId, ctx.locationId, id, version, body);
+      await emitMenuChanged(tx, ctx);
+      await recordAudit(tx, ctx, {
+        action: "menu.option_group.updated",
+        targetType: "menu_option_group",
+        targetId: id,
+      });
+    });
+    res.status(204).end();
+  });
+
+  r.delete("/menu/option-groups/:id", async (req, res) => {
+    const ctx = staff(req);
+    requirePermission(ctx, "menu.manage");
+    const id = parse(Id, req.params["id"]);
+    const { version } = parse(z.strictObject({ version: z.int().min(1) }), req.body);
+    await withTenantTransaction(deps.db, ctx, async (tx) => {
+      await requireFeature(tx, ctx.locationId, "dine_in_pos");
+      await deleteOptionGroup(tx, ctx.locationId, id, version);
+      await emitMenuChanged(tx, ctx);
+      await recordAudit(tx, ctx, {
+        action: "menu.option_group.deleted",
+        targetType: "menu_option_group",
+        targetId: id,
+      });
+    });
+    res.status(204).end();
+  });
+
+  r.patch("/menu/options/:id/availability", async (req, res) => {
+    const ctx = staff(req);
+    requirePermission(ctx, "menu.manage");
+    const id = parse(Id, req.params["id"]);
+    const { isAvailable } = parse(z.strictObject({ isAvailable: z.boolean() }), req.body);
+    await withTenantTransaction(deps.db, ctx, async (tx) => {
+      await requireFeature(tx, ctx.locationId, "dine_in_pos");
+      await setOptionAvailability(tx, ctx.locationId, id, isAvailable);
+      await emitMenuChanged(tx, ctx);
+      await recordAudit(tx, ctx, {
+        action: "menu.option.availability_changed",
+        targetType: "menu_option",
+        targetId: id,
+        metadata: { isAvailable },
       });
     });
     res.status(204).end();

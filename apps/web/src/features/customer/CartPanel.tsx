@@ -9,6 +9,7 @@ import { type ReactNode, useId, useState } from "react";
 import { MenuItemImage } from "../../components/MenuItemImage";
 import { formatYen, pickName } from "../../lib/format";
 import { type Cart, NOTE_MAX, type ResolvedLine, noteLength } from "./cart";
+import { selectedOptionNames } from "./options";
 import { EmptyState, Icon, QuantityStepper } from "./ui";
 
 export function CartPanel({
@@ -16,8 +17,11 @@ export function CartPanel({
   totalLabel,
   action,
   footnote,
+  onEditOptions,
 }: {
   cart: Cart;
+  /** Opens the item sheet to change a line's options (and quantity/request). */
+  onEditOptions?: ((line: ResolvedLine) => void) | undefined;
   totalLabel: string;
   /** The primary action under the total (Send order / Go to checkout). */
   action: ReactNode;
@@ -52,7 +56,7 @@ export function CartPanel({
       )}
       <ul className="divide-y divide-line-soft px-5">
         {cart.lines.map((l) => (
-          <CartItem key={l.key} line={l} cart={cart} />
+          <CartItem key={l.key} line={l} cart={cart} onEditOptions={onEditOptions} />
         ))}
       </ul>
       <div className="mx-5 border-t border-line pt-4">
@@ -74,7 +78,15 @@ export function CartPanel({
   );
 }
 
-export function CartItem({ line, cart }: { line: ResolvedLine; cart: Cart }) {
+export function CartItem({
+  line,
+  cart,
+  onEditOptions,
+}: {
+  line: ResolvedLine;
+  cart: Cart;
+  onEditOptions?: ((line: ResolvedLine) => void) | undefined;
+}) {
   const t = useTranslations("customer");
   const tc = useTranslations("common");
   const locale = useLocale();
@@ -82,6 +94,10 @@ export function CartItem({ line, cart }: { line: ResolvedLine; cart: Cart }) {
   const noteId = useId();
   const name = line.item ? pickName(line.item.name, locale) : pickName(line.name, locale);
   const note = line.note.trim();
+  const optionNames = line.item
+    ? selectedOptionNames(line.item, line.optionIds, (n) => pickName(n, locale))
+    : [];
+  const hasOptions = (line.item?.optionGroups.length ?? 0) > 0;
   return (
     <li className="py-4">
       <div className="flex gap-3.5">
@@ -99,18 +115,27 @@ export function CartItem({ line, cart }: { line: ResolvedLine; cart: Cart }) {
             </p>
             {line.item && !line.problem && (
               <span className="shrink-0 text-[15px] font-bold tabular-nums">
-                {formatYen(line.item.priceYen * line.quantity, locale)}
+                {formatYen(line.unitPriceYen * line.quantity, locale)}
               </span>
             )}
           </div>
+          {optionNames.length > 0 && (
+            <p className="mt-0.5 text-[13px] leading-snug break-words text-ink-2">
+              {optionNames.join(" / ")}
+            </p>
+          )}
           {line.problem ? (
             <p className="mt-1 text-[13px] font-bold text-brand-dark">
-              {line.problem === "removed" ? t("lineRemoved") : t("lineSoldOut")}
+              {line.problem === "removed"
+                ? t("lineRemoved")
+                : line.problem === "options"
+                  ? t("options.lineChanged")
+                  : t("lineSoldOut")}
             </p>
           ) : (
             line.item && (
               <p className="mt-0.5 text-[12px] text-muted tabular-nums">
-                {t("each", { price: formatYen(line.item.priceYen, locale) })}
+                {t("each", { price: formatYen(line.unitPriceYen, locale) })}
               </p>
             )
           )}
@@ -169,8 +194,28 @@ export function CartItem({ line, cart }: { line: ResolvedLine; cart: Cart }) {
           {t("remove")}
         </button>
       </div>
+      {line.problem === "options" && line.item && onEditOptions && (
+        <div className="mt-1 sm:pl-[74px]">
+          <button
+            type="button"
+            onClick={() => onEditOptions(line)}
+            className="rounded-full px-2.5 py-2 text-[13px] font-bold text-brand-dark underline underline-offset-2"
+          >
+            {t("options.rechoose")}
+          </button>
+        </div>
+      )}
       {!line.problem && (
         <div className="mt-1 flex flex-wrap gap-x-1 text-[13px] font-semibold sm:pl-[74px]">
+          {hasOptions && onEditOptions && (
+            <button
+              type="button"
+              onClick={() => onEditOptions(line)}
+              className="rounded-full px-2.5 py-2 text-ink-2 transition-colors hover:bg-chip"
+            >
+              {t("options.change")}
+            </button>
+          )}
           <button
             type="button"
             aria-expanded={editing}

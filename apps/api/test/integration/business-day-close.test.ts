@@ -999,8 +999,11 @@ describe("migration", () => {
       h.migratorDb,
     );
     expect(col.rows[0]).toEqual({ column_default: "0", is_nullable: "NO" });
+    // Applied (later migrations may follow it).
     const applied = await sql<{ name: string }>`
-      SELECT name FROM app.kysely_migration ORDER BY name DESC LIMIT 1`.execute(h.migratorDb);
-    expect(applied.rows[0]!.name).toBe("2026120501_business_day_close");
+      SELECT name FROM app.kysely_migration WHERE name = '2026120501_business_day_close'`.execute(
+      h.migratorDb,
+    );
+    expect(applied.rows).toHaveLength(1);
   });
 });

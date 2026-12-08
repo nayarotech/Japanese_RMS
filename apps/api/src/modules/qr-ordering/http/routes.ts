@@ -6,10 +6,16 @@ import { cookieNames, sessionCookieOptions } from "../../../infrastructure/secur
 import { csrfTokenFor, safeEqual } from "../../../infrastructure/security/tokens.js";
 import { Errors } from "../../../shared/errors/app-error.js";
 import { parse } from "../../../shared/http/validate.js";
-import { assertAllowedOrigin } from "../../identity/http/middleware.js";
+import { assertAllowedOrigin, staff } from "../../identity/http/middleware.js";
+import { requirePermission } from "../../authorization/index.js";
+import { withTenantTransaction } from "../../../infrastructure/database/db.js";
+import { getLocationSettings } from "../../restaurants/index.js";
+import { localParts, zonedToUtc } from "../../../shared/time/zoned.js";
 import { OrderItemsBody } from "../../orders/index.js";
 import {
   authenticateGuest,
+  callStaff,
+  getCustomerPreview,
   getGuestSessionView,
   getPublicTable,
   joinTable,
@@ -101,6 +107,63 @@ export function qrOrderingRoutes(deps: AppDeps): Router {
     const result = await placeGuestOrder(deps, guest, key, body.items);
     if (result.replayed) res.setHeader("Idempotent-Replayed", "true");
     res.status(result.status).json(result.body);
+  });
+
+  r.post("/public/session/call-staff", requireGuest, async (req, res) => {
+    const guest = guestOf(req);
+    parse(z.strictObject({}), req.body ?? {});
+    await deps.limits.guestStaffCallPerSession(guest.guestSessionId);
+    res.json(await callStaff(deps, guest));
+  });
+
+  return r;
+}
+
+/** Staff-only routes of this module; mounted AFTER staff authentication. */
+export function customerPreviewRoutes(deps: AppDeps): Router {
+  const r = Router();
+  /**
+   * Staff: the table-QR screen as guests would see it (admin live preview). Optional simulated local date/time in the
+   * branch time zone, hidden items, and a plan running.
+   */
+  r.get("/menu/customer-preview", async (req, res) => {
+    const ctx = staff(req);
+    requirePermission(ctx, "menu.view");
+    const q = parse(
+      z.strictObject({
+        date: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/)
+          .optional(),
+        time: z
+          .string()
+          .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+          .optional(),
+        hidden: z.enum(["0", "1"]).optional(),
+        planId: z.uuid().optional(),
+      }),
+      req.query,
+    );
+    let at: Date | null = null;
+    if (q.date && q.time) {
+      const { timeZone } = await withTenantTransaction(deps.db, ctx, (tx) =>
+        getLocationSettings(tx, ctx.locationId),
+      );
+      const [y, m, d] = q.date.split("-").map(Number) as [number, number, number];
+      const [hh, mm] = q.time.split(":").map(Number) as [number, number];
+      at = zonedToUtc(y, m, d, hh * 60 + mm, timeZone);
+      const back = localParts(at, timeZone);
+      if (back.year !== y || back.month !== m || back.day !== d)
+        throw Errors.validation({ date: "invalid date" });
+    }
+    res.setHeader("Cache-Control", "no-store");
+    res.json(
+      await getCustomerPreview(deps, ctx, {
+        at,
+        includeHidden: q.hidden === "1",
+        planId: q.planId ?? null,
+      }),
+    );
   });
 
   return r;

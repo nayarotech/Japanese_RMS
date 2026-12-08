@@ -55,6 +55,8 @@ export function routeEvent(row: OutboxRow): Delivery[] {
         { rooms: [staff, floor], payload: p },
         ...(row.event_type === "table.session.updated" ? guest : []),
       ];
+    case "table.staff_called":
+      return [{ rooms: [staff, floor], payload: p }];
     case "table.session.closed":
     case "checkout.completed":
       return [{ rooms: [staff, floor], payload: p }, ...guest];

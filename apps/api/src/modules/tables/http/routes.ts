@@ -1,13 +1,19 @@
 import { Router } from "express";
 import { z } from "zod";
-import type { AppDeps } from "../../../app/deps.js";
+import { type AppDeps, serverNow } from "../../../app/deps.js";
 import { withTenantTransaction } from "../../../infrastructure/database/db.js";
 import { parse } from "../../../shared/http/validate.js";
 import { requirePermission } from "../../authorization/index.js";
 import { requireFeature } from "../../entitlements/index.js";
 import { staff } from "../../identity/http/middleware.js";
 import { readyCountsBySession } from "../../kitchen/index.js";
-import { getBill, listSessionOrders, sessionTotals } from "../../orders/index.js";
+import {
+  getBill,
+  getSessionPlan,
+  listSessionOrders,
+  sessionPlansFor,
+  sessionTotals,
+} from "../../orders/index.js";
 import { revokeGuestSessionsForTableSession } from "../../qr-ordering/index.js";
 import {
   createTable,
@@ -45,9 +51,10 @@ export function tableRoutes(deps: AppDeps): Router {
         listActiveSessions(tx, ctx.locationId),
       ]);
       const ids = sessions.map((s) => s.id);
-      const [totals, ready] = await Promise.all([
+      const [totals, ready, plans] = await Promise.all([
         sessionTotals(tx, ids),
         readyCountsBySession(tx, ids),
+        sessionPlansFor(tx, ids, serverNow(deps)),
       ]);
       const byTable = new Map(sessions.map((s) => [s.tableId, s]));
       return {
@@ -67,6 +74,8 @@ export function tableRoutes(deps: AppDeps): Router {
                   subtotalYen: totals.get(s.id)?.subtotalYen ?? 0,
                   itemCount: totals.get(s.id)?.itemCount ?? 0,
                   readyCount: ready.get(s.id) ?? 0,
+                  staffCalledAt: s.staffCalledAt,
+                  plan: plans.get(s.id) ?? null,
                 }
               : null,
           };
@@ -156,11 +165,12 @@ export function tableRoutes(deps: AppDeps): Router {
     const data = await withTenantTransaction(deps.db, ctx, async (tx) => {
       await requireFeature(tx, ctx.locationId, "dine_in_pos");
       const session = await getSession(tx, ctx.locationId, id);
-      const [orders, bill] = await Promise.all([
+      const [orders, bill, plan] = await Promise.all([
         listSessionOrders(tx, id),
         getBill(tx, ctx.locationId, id),
+        getSessionPlan(tx, id, serverNow(deps)),
       ]);
-      return { session, orders, bill };
+      return { session, orders, bill, plan, serverTime: serverNow(deps) };
     });
     res.json(data);
   });

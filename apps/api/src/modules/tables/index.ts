@@ -46,6 +46,8 @@ export interface SessionRow {
   openedBy: string | null;
   openedAt: Date;
   closedAt: Date | null;
+  /** Set while a guest's 呼び出し (call staff) is unanswered. */
+  staffCalledAt: Date | null;
   version: number;
 }
 
@@ -276,6 +278,7 @@ function sessionSelect(tx: Tx) {
       "s.opened_by",
       "s.opened_at",
       "s.closed_at",
+      "s.staff_called_at",
       "s.version",
     ]);
 }
@@ -298,6 +301,7 @@ function toSession(r: SessionSelectRow): SessionRow {
     openedBy: r.opened_by,
     openedAt: r.opened_at,
     closedAt: r.closed_at,
+    staffCalledAt: r.staff_called_at,
     version: r.version,
   };
 }

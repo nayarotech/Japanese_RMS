@@ -135,11 +135,20 @@ export function createApiClient(): ApiClient {
 }
 
 /** Maps an error to an i18n key under `errors.*` (or a feature-specific key when provided). */
+const PLAN_ERRORS: Record<string, string> = {
+  plan_already_running: "planAlreadyRunning",
+  plan_inactive: "planInactive",
+  plan_in_use: "planInUse",
+  plan_time_over: "planTimeOver",
+  item_not_in_plan: "itemNotInPlan",
+};
+
 export function errorKey(err: unknown): string {
   if (!(err instanceof ApiError)) return "errors.generic";
   if (err.status === 0) return "errors.network";
   if (err.code === "feature_not_entitled") return "errors.notEntitled";
   if (err.code === "business_day_closed") return "errors.businessDayClosed";
+  if (err.code in PLAN_ERRORS) return `errors.${PLAN_ERRORS[err.code] ?? "generic"}`;
   if (err.status === 403) return "errors.forbidden";
   if (err.status === 404) return "errors.notFound";
   if (err.code === "version_conflict" || err.code === "concurrent_update") return "errors.conflict";

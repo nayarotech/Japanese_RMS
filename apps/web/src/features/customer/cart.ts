@@ -9,6 +9,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { randomId } from "../../lib/random-id";
+import { checkSelection, sameOptions } from "./options";
 import type { CustomerMenuItem } from "./types";
 
 export const NOTE_MAX = 140;
@@ -20,14 +21,21 @@ export interface CartLine {
   itemId: string;
   quantity: number;
   note: string;
+  /** Chosen option ids (rice size, toppings ...). Validated against the current menu on every render. */
+  optionIds: string[];
   /** Name when added: shown if the dish has since disappeared from the menu. */
   name: { ja: string; en: string | null };
 }
 
 export interface ResolvedLine extends CartLine {
   item: CustomerMenuItem | null;
-  /** "removed": no longer on the menu; "unavailable": sold out now. */
-  problem: "removed" | "unavailable" | null;
+  /**
+   * "removed": no longer on the menu; "unavailable": sold out now; "options": a chosen option was removed or sold
+   * out, or the item's option rules changed (re-choose).
+   */
+  problem: "removed" | "unavailable" | "options" | null;
+  /** Current price of one portion with its options (0 when the line has a problem). */
+  unitPriceYen: number;
 }
 
 /** Code-point length (what the server limits), so Japanese and emoji count as one character each. */
@@ -68,6 +76,11 @@ function parseStored(raw: string | null): CartLine[] {
         itemId: l.itemId,
         quantity: l.quantity,
         note: clampNote(l.note),
+        optionIds: Array.isArray(l.optionIds)
+          ? l.optionIds
+              .filter((id): id is string => typeof id === "string" && UUID.test(id))
+              .slice(0, 30)
+          : [],
         name: {
           ja: l.name.ja.slice(0, 80),
           en: typeof l.name.en === "string" ? l.name.en.slice(0, 80) : null,
@@ -112,21 +125,31 @@ export function useCart(
     }
   }, [lines, storageKey, persist]);
 
-  /** Adds a dish. Lines merge only when the dish AND the request text are the same. */
-  const add = useCallback((item: CustomerMenuItem, quantity: number, note: string) => {
-    const n = clampNote(note.trim());
-    setLines((cur) => {
-      const same = cur.find((l) => l.itemId === item.id && l.note.trim() === n);
-      if (same)
-        return cur.map((l) =>
-          l === same ? { ...l, quantity: Math.min(QTY_MAX, l.quantity + quantity) } : l,
+  /** Adds a dish. Lines merge only when the dish, the options AND the request text are the same. */
+  const add = useCallback(
+    (item: CustomerMenuItem, quantity: number, note: string, optionIds: readonly string[] = []) => {
+      const n = clampNote(note.trim());
+      const opts = [...optionIds];
+      setLines((cur) => {
+        const same = cur.find(
+          (l) => l.itemId === item.id && l.note.trim() === n && sameOptions(l.optionIds, opts),
         );
-      if (cur.length >= LINES_MAX) return cur;
-      return [
-        ...cur,
-        { key: randomId(), itemId: item.id, quantity, note: n, name: item.name },
-      ];
-    });
+        if (same)
+          return cur.map((l) =>
+            l === same ? { ...l, quantity: Math.min(QTY_MAX, l.quantity + quantity) } : l,
+          );
+        if (cur.length >= LINES_MAX) return cur;
+        return [
+          ...cur,
+          { key: randomId(), itemId: item.id, quantity, note: n, optionIds: opts, name: item.name },
+        ];
+      });
+    },
+    [],
+  );
+  /** Replaces a line's options (re-choosing after the menu changed, or editing from the cart). */
+  const setOptions = useCallback((key: string, optionIds: readonly string[]) => {
+    setLines((cur) => cur.map((l) => (l.key === key ? { ...l, optionIds: [...optionIds] } : l)));
   }, []);
 
   const setQuantity = useCallback((key: string, quantity: number) => {
@@ -161,30 +184,46 @@ export function useCart(
     setLines([]);
   }, []);
   const removeProblems = useCallback(() => {
-    setLines((cur) => cur.filter((l) => menu?.get(l.itemId)?.isAvailable === true));
+    setLines((cur) =>
+      cur.filter((l) => {
+        const item = menu?.get(l.itemId);
+        return item?.isAvailable === true && checkSelection(item, l.optionIds).ok;
+      }),
+    );
   }, [menu]);
 
   const resolved: ResolvedLine[] = useMemo(
     () =>
-      lines.map((l) => {
+      lines.map((l): ResolvedLine => {
         const item = menu?.get(l.itemId) ?? null;
+        const check = item ? checkSelection(item, l.optionIds) : null;
         return {
           ...l,
           item,
-          problem: !menu ? null : !item ? "removed" : item.isAvailable ? null : "unavailable",
+          problem: !menu
+            ? null
+            : !item
+              ? "removed"
+              : !item.isAvailable
+                ? "unavailable"
+                : check?.ok
+                  ? null
+                  : "options",
+          unitPriceYen: check?.ok ? check.unitPriceYen : 0,
         };
       }),
     [lines, menu],
   );
   const valid = resolved.filter((l) => l.item && !l.problem);
   const count = valid.reduce((s, l) => s + l.quantity, 0);
-  const subtotal = valid.reduce((s, l) => s + (l.item?.priceYen ?? 0) * l.quantity, 0);
+  const subtotal = valid.reduce((s, l) => s + l.unitPriceYen * l.quantity, 0);
   const problems = resolved.filter((l) => l.problem !== null);
   /** Items as the API expects them (only orderable lines). */
   const orderLines = valid.map((l) => ({
     menuItemId: l.itemId,
     quantity: l.quantity,
     note: l.note.trim() || null,
+    optionIds: l.optionIds,
   }));
   const quantityOf = useCallback(
     (itemId: string) => lines.reduce((s, l) => (l.itemId === itemId ? s + l.quantity : s), 0),
@@ -199,6 +238,7 @@ export function useCart(
     orderLines,
     quantityOf,
     add,
+    setOptions,
     setQuantity,
     setNote,
     remove,

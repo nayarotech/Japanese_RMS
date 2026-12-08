@@ -47,15 +47,24 @@ const config: NextConfig = {
     return Promise.resolve([{ source: "/api/:path*", destination: `${apiOrigin}/api/:path*` }]);
   },
   headers() {
+    const common = [
+      { key: "X-Content-Type-Options", value: "nosniff" },
+      { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+      // geolocation=(self): "Use my current location" on the delivery/store map pickers, this site only.
+      { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self)" },
+    ];
     return Promise.resolve([
+      // Nothing may be framed, except the admin live preview of the table screen, by this same site only.
       {
-        source: "/:path*",
+        source: "/((?!t/preview).*)",
+        headers: [...common, { key: "X-Frame-Options", value: "DENY" }],
+      },
+      {
+        source: "/t/preview",
         headers: [
-          { key: "X-Content-Type-Options", value: "nosniff" },
-          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          { key: "X-Frame-Options", value: "DENY" },
-          // geolocation=(self): "Use my current location" on the delivery/store map pickers, this site only.
-          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self)" },
+          ...common,
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
         ],
       },
     ]);

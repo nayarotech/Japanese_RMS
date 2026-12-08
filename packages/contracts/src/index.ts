@@ -60,6 +60,101 @@ export type MenuImageSourceType = (typeof MENU_IMAGE_ACCEPTED_TYPES)[number];
 /** Default server limit (`MENU_IMAGE_MAX_BYTES`). */
 export const MENU_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 
+// ---------------------------------------------------------------- options, tags, allergens
+
+/** Display tags of a menu item (shown as badges: おすすめ / 人気 / 新商品 / 辛い). */
+export const MENU_ITEM_TAGS = ["recommended", "popular", "new", "spicy"] as const;
+export type MenuItemTag = (typeof MENU_ITEM_TAGS)[number];
+
+/** Allergens of the Japanese Food Labeling Standard: 8 mandatory (特定原材料) first, then the 20 recommended. */
+export const ALLERGENS = [
+  "shrimp",
+  "crab",
+  "walnut",
+  "wheat",
+  "buckwheat",
+  "egg",
+  "milk",
+  "peanut",
+  "almond",
+  "abalone",
+  "squid",
+  "salmon_roe",
+  "orange",
+  "cashew",
+  "kiwi",
+  "beef",
+  "sesame",
+  "salmon",
+  "mackerel",
+  "soybean",
+  "chicken",
+  "banana",
+  "pork",
+  "matsutake",
+  "peach",
+  "yam",
+  "apple",
+  "gelatin",
+] as const;
+export type Allergen = (typeof ALLERGENS)[number];
+export const MANDATORY_ALLERGEN_COUNT = 8;
+
+export interface MenuOptionDto {
+  id: string;
+  name: LocalizedName;
+  /** Integer yen added to the item price (may be negative). */
+  priceDeltaYen: number;
+  isDefault: boolean;
+  isAvailable: boolean;
+}
+
+/**
+ * An option group as attached to an item. Required when `minSelect >= 1`; single choice (radio) when
+ * `maxSelect === 1`, otherwise checkboxes.
+ */
+export interface MenuOptionGroupDto {
+  id: string;
+  name: LocalizedName;
+  minSelect: number;
+  maxSelect: number;
+  isRequired: boolean;
+  options: MenuOptionDto[];
+}
+
+/** Admin view of a reusable group (`GET /menu/option-groups`). */
+export interface MenuOptionGroupAdminDto extends MenuOptionGroupDto {
+  isActive: boolean;
+  sortOrder: number;
+  version: number;
+  itemIds: string[];
+}
+
+export interface MenuOptionGroupInputDto {
+  nameJa: string;
+  nameEn: string | null;
+  minSelect: number;
+  maxSelect: number;
+  isActive?: boolean;
+  options: {
+    id?: string;
+    nameJa: string;
+    nameEn: string | null;
+    priceDeltaYen: number;
+    isDefault?: boolean;
+    isAvailable?: boolean;
+  }[];
+}
+
+/** A chosen option snapshotted on an order line (names and price at order time). */
+export interface OrderLineOptionDto {
+  groupNameJa: string;
+  groupNameEn: string | null;
+  nameJa: string;
+  nameEn: string | null;
+  priceDeltaYen: number;
+}
+
 export interface MenuItemDto {
   id: string;
   categoryId: string;
@@ -78,12 +173,18 @@ export interface MenuItemDto {
   version: number;
   /** Primary photo, or null (clients show a placeholder). */
   image: MenuImageDto | null;
+  tags: MenuItemTag[];
+  allergens: Allergen[];
+  /** Attached option groups in display order (customer/POS views: active groups only). */
+  optionGroups: (MenuOptionGroupDto & { isActive?: boolean; sortOrder?: number })[];
 }
 
 export interface MenuCategoryDto {
   id: string;
   name: LocalizedName;
   sortOrder: number;
+  /** False = hidden from the POS and customers (admin still sees it). */
+  isActive: boolean;
   items: MenuItemDto[];
 }
 
@@ -203,7 +304,75 @@ export interface FloorTableDto {
     subtotalYen: number;
     itemCount: number;
     readyCount: number;
+    /** Set while a guest's 呼び出し (call staff) is unanswered. */
+    staffCalledAt: string | null;
+    plan: { name: LocalizedName; endsAt: string; lastOrderAt: string; phase: PlanPhase } | null;
   } | null;
+}
+
+// ---------------------------------------------------------------- time-limited plans (食べ放題 / 飲み放題)
+
+/** running → last_order (ラストオーダー, guests may still order) → ended (guest ordering locked). */
+export type PlanPhase = "running" | "last_order" | "ended";
+
+export interface MenuPlanDto {
+  id: string;
+  name: LocalizedName;
+  description: { ja: string | null; en: string | null };
+  /** Tax-inclusive integer yen per person. */
+  pricePerPersonYen: number;
+  taxRateId: string;
+  taxRateBp: number;
+  durationMinutes: number;
+  /** The last-order warning starts this many minutes before the end. */
+  lastOrderMinutes: number;
+  isActive: boolean;
+  sortOrder: number;
+  version: number;
+  itemIds: string[];
+}
+
+export interface MenuPlansResponse {
+  plans: MenuPlanDto[];
+}
+
+export interface MenuPlanInputDto {
+  nameJa: string;
+  nameEn?: string | null;
+  descriptionJa?: string | null;
+  descriptionEn?: string | null;
+  pricePerPersonYen: number;
+  taxRateId: string;
+  durationMinutes: number;
+  lastOrderMinutes: number;
+  isActive?: boolean;
+  sortOrder?: number;
+  itemIds: string[];
+}
+
+/** A plan running on a table (staff view). Name, price, persons and tax rate are snapshots. */
+export interface SessionPlanDto {
+  id: string;
+  planId: string;
+  name: LocalizedName;
+  pricePerPersonYen: number;
+  persons: number;
+  taxRateBp: number;
+  startedAt: string;
+  lastOrderAt: string;
+  endsAt: string;
+  phase: PlanPhase;
+  version: number;
+  itemIds: string[];
+}
+
+/** What guests see about their table's plan. */
+export interface PublicPlanDto {
+  name: LocalizedName;
+  startedAt: string;
+  lastOrderAt: string;
+  endsAt: string;
+  phase: PlanPhase;
 }
 
 export interface TableSessionDto {
@@ -222,10 +391,18 @@ export interface TableSessionDto {
 
 export interface OrderItemDto {
   id: string;
-  menuItemId: string;
+  /** null for a plan charge line. */
+  menuItemId: string | null;
+  /** "plan": the 食べ放題 charge (price per person x persons); "item": a dish. */
+  lineKind: "item" | "plan";
+  /** Set on the plan charge and on dishes ordered under the plan (¥0). */
+  sessionPlanId: string | null;
   nameJa: string;
   nameEn: string | null;
   unitPriceYen: number;
+  /** Item price before options at order time (null for lines older than options). */
+  basePriceYen: number | null;
+  options: OrderLineOptionDto[];
   quantity: number;
   lineTotalYen: number;
   taxRateBp: number;
@@ -252,6 +429,10 @@ export interface BillDto {
     nameJa: string;
     nameEn: string | null;
     note: string | null;
+    options: OrderLineOptionDto[];
+    lineKind: "item" | "plan";
+    /** A dish ordered under a plan (¥0). */
+    inPlan: boolean;
     unitPriceYen: number;
     quantity: number;
     lineTotalYen: number;
@@ -268,6 +449,13 @@ export interface SessionDetailResponse {
   session: TableSessionDto;
   orders: OrderDto[];
   bill: BillDto;
+  plan: SessionPlanDto | null;
+  serverTime: string;
+}
+
+export interface KitchenOptionDto {
+  nameJa: string;
+  nameEn: string | null;
 }
 
 export interface KitchenItemDto {
@@ -277,6 +465,8 @@ export interface KitchenItemDto {
   nameEn: string | null;
   quantity: number;
   note: string | null;
+  /** Chosen options (大盛り, ねぎ抜き ...), names only. */
+  options: KitchenOptionDto[];
   status: KitchenItemStatus;
   version: number;
 }
@@ -319,6 +509,7 @@ export interface FloorItemDto {
   nameEn: string | null;
   quantity: number;
   note: string | null;
+  options: KitchenOptionDto[];
   status: "queued" | "preparing" | "ready";
   orderedAt: string;
   startedAt: string | null;
@@ -339,6 +530,8 @@ export interface FloorTableServiceDto {
   readyCount: number;
   preparingCount: number;
   servedCount: number;
+  /** A guest's unanswered 呼び出し (call staff). */
+  staffCalledAt: string | null;
 }
 
 /** GET /floor/board: the waiter dashboard, read from PostgreSQL (no money, no customer data). */
@@ -441,6 +634,11 @@ export interface PublicTableResponse {
   joined: boolean;
   /** Menus available now at this branch (server clock). `menu` holds only their items. */
   availability: MenuAvailabilityDto;
+  /** A running plan replaces the menu: only its items, priced ¥0. */
+  plan: PublicPlanDto | null;
+  serverTime: string;
+  /** Set only on the staff preview endpoint: never place orders from it. */
+  preview?: true;
   menu: {
     id: string;
     name: LocalizedName;
@@ -451,6 +649,11 @@ export interface PublicTableResponse {
       priceYen: number;
       isAvailable: boolean;
       image: MenuImageDto | null;
+      tags: MenuItemTag[];
+      allergens: Allergen[];
+      optionGroups: MenuOptionGroupDto[];
+      /** Preview only: an item hidden from guests, shown because the admin asked to see hidden items. */
+      isHidden?: true;
     }[];
   }[];
 }
@@ -458,6 +661,9 @@ export interface PublicTableResponse {
 export interface GuestSessionResponse {
   table: { name: string };
   sessionStatus: TableSessionStatus;
+  staffCalledAt: string | null;
+  plan: PublicPlanDto | null;
+  serverTime: string;
   csrfToken: string;
   /** Running bill of this dining session (settled with staff at the register). */
   bill: {
@@ -474,11 +680,15 @@ export interface GuestSessionResponse {
     createdAt: string;
     items: {
       id: string;
+      lineKind: "item" | "plan";
       nameJa: string;
       nameEn: string | null;
       quantity: number;
       note: string | null;
       unitPriceYen: number;
+      basePriceYen: number | null;
+      lineTotalYen: number;
+      options: OrderLineOptionDto[];
       kitchenStatus: KitchenItemStatus | null;
     }[];
   }[];
@@ -489,6 +699,7 @@ export const REALTIME_EVENTS = [
   "table.session.opened",
   "table.session.updated",
   "table.session.closed",
+  "table.staff_called",
   "order.created",
   "order.updated",
   "kitchen.ticket.created",

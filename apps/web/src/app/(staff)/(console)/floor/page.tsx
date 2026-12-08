@@ -17,6 +17,7 @@ import {
   SummaryStat,
   groupByTable,
 } from "../../../../features/floor/FloorSections";
+import { StaffCalls } from "../../../../features/floor/StaffCalls";
 import { type ReadyAlert, useFloorBoard } from "../../../../features/floor/useFloorBoard";
 import { useStaff } from "../../../../features/staff/StaffProvider";
 import { ApiError, errorKey } from "../../../../lib/api";
@@ -194,6 +195,24 @@ export default function FloorPage() {
           </p>
         )}
       </header>
+      {board && board.tables.some((x) => x.staffCalledAt) && (
+        <div className="px-4 pt-3 lg:px-6">
+          <StaffCalls
+            nowMs={nowMs}
+            calls={board.tables.flatMap((x) =>
+              x.staffCalledAt
+                ? [
+                    {
+                      tableSessionId: x.tableSessionId,
+                      tableName: x.tableName,
+                      staffCalledAt: x.staffCalledAt,
+                    },
+                  ]
+                : [],
+            )}
+          />
+        </div>
+      )}
 
       <div
         aria-live="assertive"

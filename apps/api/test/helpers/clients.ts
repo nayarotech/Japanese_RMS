@@ -63,7 +63,7 @@ export interface GuestClient {
   csrf: string;
   session(): request.Test;
   order(
-    items: { menuItemId: string; quantity: number; note?: string | null }[],
+    items: { menuItemId: string; quantity: number; note?: string | null; optionIds?: string[] }[],
     key?: string,
   ): request.Test;
 }

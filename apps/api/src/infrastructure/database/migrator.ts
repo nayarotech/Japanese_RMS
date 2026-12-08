@@ -15,6 +15,8 @@ import * as platformOperations from "./migrations/2026120301_platform_operations
 import * as menuTimePrices from "./migrations/2026120401_menu_time_prices.js";
 import * as restaurantSettings from "./migrations/2026120401_restaurant_settings.js";
 import * as businessDayClose from "./migrations/2026120501_business_day_close.js";
+import * as menuOptions from "./migrations/2026120801_menu_options.js";
+import * as plansStaffCall from "./migrations/2026120901_plans_staff_call.js";
 
 /** Static provider: migrations are bundled with the build (no filesystem scanning at runtime). */
 class StaticMigrationProvider implements MigrationProvider {
@@ -34,6 +36,8 @@ class StaticMigrationProvider implements MigrationProvider {
       "2026120401_menu_time_prices": menuTimePrices,
       "2026120401_restaurant_settings": restaurantSettings,
       "2026120501_business_day_close": businessDayClose,
+      "2026120801_menu_options": menuOptions,
+      "2026120901_plans_staff_call": plansStaffCall,
     });
   }
 }

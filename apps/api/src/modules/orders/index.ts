@@ -3,10 +3,15 @@
  * ONE implementation for every channel: STAFF_POS and TABLE_QR orders belong to a dining session;
  * ONLINE_PICKUP and ONLINE_DELIVERY orders are standalone (no session, no table) and use the takeout tax channel.
  */
+import { sql } from "kysely";
 import { z } from "zod";
 import type { Tx } from "../../infrastructure/database/db.js";
 import { nextCounter } from "../../infrastructure/database/db.js";
-import type { KitchenItemStatus, OrderSource } from "../../infrastructure/database/schema.js";
+import type {
+  KitchenItemStatus,
+  OrderItemOptionSnapshot,
+  OrderSource,
+} from "../../infrastructure/database/schema.js";
 import { appendOutbox } from "../../infrastructure/events/outbox.js";
 import { Errors } from "../../shared/errors/app-error.js";
 import type { GuestContext, StaffContext } from "../../shared/types/access-context.js";
@@ -22,16 +27,35 @@ import {
   voidItemForOrderItem,
   voidOrderTicket,
 } from "../kitchen/index.js";
-import { type MenuTime, type TaxChannel, getOrderableItems } from "../menus/index.js";
+import {
+  type MenuTime,
+  type OrderableItem,
+  type TaxChannel,
+  getOrderableItems,
+  resolveOptions,
+} from "../menus/index.js";
 import { getLocationSettings } from "../restaurants/index.js";
 import { assertAcceptsOrders, lockSession } from "../tables/index.js";
 import { MAX_NOTE_LENGTH, normalizeNote } from "./domain/notes.js";
 import { type BillTotals, computeBill } from "./domain/pricing.js";
+import { getSessionPlan } from "./plans.js";
+
+export {
+  type PlanPhase,
+  type SessionPlanView,
+  cancelSessionPlan,
+  getSessionPlan,
+  planPhase,
+  sessionPlansFor,
+  startSessionPlan,
+  updateSessionPlan,
+} from "./plans.js";
 
 export { normalizeNote, MAX_NOTE_LENGTH } from "./domain/notes.js";
 export { computeBill, type BillTotals, type PricedLine } from "./domain/pricing.js";
 
 export const MAX_LINES_PER_ORDER = 50;
+export const MAX_OPTIONS_PER_LINE = 30;
 
 /** Order submission contract (shared by STAFF_POS and TABLE_QR). Prices are never accepted from clients. */
 export const OrderItemsBody = z.strictObject({
@@ -41,6 +65,8 @@ export const OrderItemsBody = z.strictObject({
         menuItemId: z.uuid(),
         quantity: z.int().min(1).max(99),
         note: z.string().max(MAX_NOTE_LENGTH).nullish(),
+        /** Chosen option ids (validated and priced by the server; never prices). */
+        optionIds: z.array(z.uuid()).max(MAX_OPTIONS_PER_LINE).optional(),
       }),
     )
     .min(1)
@@ -51,14 +77,73 @@ export interface OrderLineInput {
   menuItemId: string;
   quantity: number;
   note?: string | null | undefined;
+  optionIds?: readonly string[] | undefined;
+}
+
+export interface PricedOrderLine {
+  item: OrderableItem;
+  quantity: number;
+  note: string | null;
+  /** Item price before options (time-of-day price applied). */
+  basePriceYen: number;
+  /** Base + option deltas: what one portion costs. */
+  unitPriceYen: number;
+  taxRateBp: number;
+  options: OrderItemOptionSnapshot[];
+  /** Ordered as part of a running plan (食べ放題): charged ¥0. */
+  inPlan: boolean;
+}
+
+/**
+ * Validates every line's options against the item's CURRENT option groups and prices it. The single pricing path
+ * for order submission and the online quote, so a quote and the order it becomes can never disagree.
+ */
+export function priceOrderLines(
+  menu: ReadonlyMap<string, OrderableItem>,
+  lines: readonly OrderLineInput[],
+  /** Items included in a running plan: validated as usual, then charged ¥0 (options included). */
+  planItemIds: ReadonlySet<string> = new Set(),
+): PricedOrderLine[] {
+  return lines.map((l) => {
+    const item = menu.get(l.menuItemId);
+    if (!item) throw Errors.unprocessable("item_not_found", "Unknown menu item");
+    const r = resolveOptions(item.priceYen, item.optionGroups, l.optionIds ?? []);
+    if (!r.ok)
+      throw Errors.unprocessable(
+        r.problem.code === "option_unavailable" ? "option_unavailable" : "invalid_options",
+        "The selected options are not valid for this item",
+        { menuItemId: item.id, ...r.problem },
+      );
+    const inPlan = planItemIds.has(item.id);
+    return {
+      item,
+      quantity: l.quantity,
+      note: normalizeNote(l.note),
+      basePriceYen: inPlan ? 0 : item.priceYen,
+      unitPriceYen: inPlan ? 0 : r.unitPriceYen,
+      taxRateBp: item.taxRateBp,
+      // The snapshot records what was charged: options of a plan dish cost nothing.
+      options: inPlan ? r.chosen.map((o) => ({ ...o, priceDeltaYen: 0 })) : r.chosen,
+      inPlan,
+    };
+  });
 }
 
 export interface OrderItemView {
   id: string;
-  menuItemId: string;
+  /** Null for the plan charge line. */
+  menuItemId: string | null;
+  /** 'plan' = the charge of a plan (price per person x persons); 'item' = a dish. */
+  lineKind: "item" | "plan";
+  /** Set on the plan charge and on dishes ordered under the plan (¥0). */
+  sessionPlanId: string | null;
   nameJa: string;
   nameEn: string | null;
   unitPriceYen: number;
+  /** Item price before options at order time (null only for lines created before options existed). */
+  basePriceYen: number | null;
+  /** Chosen options at order time (snapshot). */
+  options: OrderItemOptionSnapshot[];
   quantity: number;
   lineTotalYen: number;
   taxRateBp: number;
@@ -82,9 +167,13 @@ export type OnlineOrderSource = "ONLINE_PICKUP" | "ONLINE_DELIVERY";
 const ITEM_COLUMNS = [
   "id",
   "menu_item_id",
+  "line_kind",
+  "session_plan_id",
   "name_ja",
   "name_en",
   "unit_price_yen",
+  "base_price_yen",
+  "options",
   "quantity",
   "line_total_yen",
   "tax_rate_bp",
@@ -107,6 +196,8 @@ async function insertOrder(
     channel: TaxChannel;
     /** Authoritative service time and channel for menu-schedule checks (decided by the server). */
     at: MenuTime;
+    /** A plan running on the session: its items are ¥0. */
+    plan?: { id: string; itemIds: ReadonlySet<string> } | null;
   },
 ) {
   if (args.lines.length === 0 || args.lines.length > MAX_LINES_PER_ORDER) {
@@ -119,6 +210,7 @@ async function insertOrder(
     args.channel,
     args.at,
   );
+  const priced = priceOrderLines(menu, args.lines, args.plan?.itemIds);
   const orderNo = await nextCounter(tx, args.tenantId, args.locationId, "order");
   const order = await tx
     .insertInto("orders")
@@ -138,23 +230,23 @@ async function insertOrder(
   const items = await tx
     .insertInto("order_items")
     .values(
-      args.lines.map((l) => {
-        const m = menu.get(l.menuItemId);
-        if (!m) throw Errors.unprocessable("item_not_found");
-        return {
-          tenant_id: args.tenantId,
-          location_id: args.locationId,
-          order_id: order.id,
-          table_session_id: args.tableSessionId,
-          menu_item_id: m.id,
-          name_ja: m.nameJa,
-          name_en: m.nameEn,
-          unit_price_yen: m.priceYen,
-          quantity: l.quantity,
-          tax_rate_bp: m.taxRateBp,
-          note: normalizeNote(l.note),
-        };
-      }),
+      priced.map((l) => ({
+        tenant_id: args.tenantId,
+        location_id: args.locationId,
+        order_id: order.id,
+        table_session_id: args.tableSessionId,
+        menu_item_id: l.item.id,
+        name_ja: l.item.nameJa,
+        name_en: l.item.nameEn,
+        unit_price_yen: l.unitPriceYen,
+        base_price_yen: l.basePriceYen,
+        session_plan_id: l.inPlan ? (args.plan?.id ?? null) : null,
+        // node-pg would send a JS array as a Postgres array literal: serialize jsonb explicitly.
+        options: sql<OrderItemOptionSnapshot[]>`${JSON.stringify(l.options)}::jsonb`,
+        quantity: l.quantity,
+        tax_rate_bp: l.taxRateBp,
+        note: l.note,
+      })),
     )
     .returning([...ITEM_COLUMNS])
     .execute();
@@ -176,6 +268,19 @@ export async function placeOrder(
   const session = await lockSession(tx, actor.locationId, tableSessionId);
   assertAcceptsOrders(session.status);
   const source: OrderSource = actor.kind === "staff" ? "STAFF_POS" : "TABLE_QR";
+  // 食べ放題: while a plan runs, guests may order only its items (¥0); once its time is over, guest ordering is
+  // locked. Staff keep full control (plan items ¥0, anything else at its price).
+  const plan = await getSessionPlan(tx, tableSessionId, now);
+  const planItems = new Set(plan && plan.phase !== "ended" ? plan.itemIds : []);
+  if (plan && actor.kind === "guest") {
+    if (plan.phase === "ended")
+      throw Errors.conflict("plan_time_over", "The time limit of this plan is over");
+    const outside = lines.filter((l) => !planItems.has(l.menuItemId)).map((l) => l.menuItemId);
+    if (outside.length > 0)
+      throw Errors.unprocessable("item_not_in_plan", "This item is not included in the plan", {
+        menuItemIds: [...new Set(outside)],
+      });
+  }
   const { orderId, createdAt, orderNo, items } = await insertOrder(tx, {
     tenantId: actor.tenantId,
     locationId: actor.locationId,
@@ -186,6 +291,7 @@ export async function placeOrder(
     lines,
     channel: "dine_in",
     at: { context: source === "STAFF_POS" ? "STAFF_POS" : "DINE_IN_QR", serviceTime: now },
+    plan: plan && plan.phase !== "ended" ? { id: plan.id, itemIds: planItems } : null,
   });
 
   // Kitchen ticket items preserve insertion order (one per line).
@@ -203,6 +309,7 @@ export async function placeOrder(
       nameEn: i.name_en,
       quantity: i.quantity,
       note: i.note,
+      options: i.options,
     })),
   });
 
@@ -240,10 +347,14 @@ export async function placeOrder(
 function toItemView(
   i: {
     id: string;
-    menu_item_id: string;
+    menu_item_id: string | null;
+    line_kind: "item" | "plan";
+    session_plan_id: string | null;
     name_ja: string;
     name_en: string | null;
     unit_price_yen: number;
+    base_price_yen: number | null;
+    options: OrderItemOptionSnapshot[];
     quantity: number;
     line_total_yen: number;
     tax_rate_bp: number;
@@ -256,9 +367,13 @@ function toItemView(
   return {
     id: i.id,
     menuItemId: i.menu_item_id,
+    lineKind: i.line_kind,
+    sessionPlanId: i.session_plan_id,
     nameJa: i.name_ja,
     nameEn: i.name_en,
     unitPriceYen: i.unit_price_yen,
+    basePriceYen: i.base_price_yen,
+    options: i.options,
     quantity: i.quantity,
     lineTotalYen: i.line_total_yen,
     taxRateBp: i.tax_rate_bp,
@@ -286,9 +401,13 @@ export async function listSessionOrders(tx: Tx, tableSessionId: string): Promise
       "id",
       "order_id",
       "menu_item_id",
+      "line_kind",
+      "session_plan_id",
       "name_ja",
       "name_en",
       "unit_price_yen",
+      "base_price_yen",
+      "options",
       "quantity",
       "line_total_yen",
       "tax_rate_bp",
@@ -317,9 +436,12 @@ export async function listSessionOrders(tx: Tx, tableSessionId: string): Promise
 export interface BillLineView {
   orderItemId: string;
   orderNo: number;
+  lineKind: "item" | "plan";
+  inPlan: boolean;
   nameJa: string;
   nameEn: string | null;
   note: string | null;
+  options: OrderItemOptionSnapshot[];
   unitPriceYen: number;
   quantity: number;
   lineTotalYen: number;
@@ -344,9 +466,12 @@ export async function getBill(
     .select([
       "i.id",
       "o.order_no",
+      "i.line_kind",
+      "i.session_plan_id",
       "i.name_ja",
       "i.name_en",
       "i.note",
+      "i.options",
       "i.unit_price_yen",
       "i.quantity",
       "i.line_total_yen",
@@ -361,9 +486,12 @@ export async function getBill(
   const lines: BillLineView[] = rows.map((r) => ({
     orderItemId: r.id,
     orderNo: r.order_no,
+    lineKind: r.line_kind,
+    inPlan: r.line_kind === "item" && r.session_plan_id !== null,
     nameJa: r.name_ja,
     nameEn: r.name_en,
     note: r.note,
+    options: r.options,
     unitPriceYen: r.unit_price_yen,
     quantity: r.quantity,
     lineTotalYen: r.line_total_yen,
@@ -417,12 +545,24 @@ const notATableOrder = () =>
 async function lockOrderItem(tx: Tx, locationId: string, orderItemId: string) {
   const item = await tx
     .selectFrom("order_items")
-    .select(["id", "order_id", "table_session_id", "quantity", "note", "status", "version"])
+    .select([
+      "id",
+      "order_id",
+      "table_session_id",
+      "quantity",
+      "note",
+      "status",
+      "version",
+      "line_kind",
+    ])
     .where("id", "=", orderItemId)
     .where("location_id", "=", locationId)
     .forUpdate()
     .executeTakeFirst();
   if (!item) throw Errors.notFound("order item");
+  // The plan charge is changed only through the plan (persons / cancel), never line by line.
+  if (item.line_kind === "plan")
+    throw Errors.conflict("plan_line", "Change or cancel the plan instead of editing its charge");
   return item;
 }
 
@@ -621,6 +761,7 @@ export async function sendOrderToKitchen(
       nameEn: i.nameEn,
       quantity: i.quantity,
       note: i.note,
+      options: i.options,
     })),
   });
 }

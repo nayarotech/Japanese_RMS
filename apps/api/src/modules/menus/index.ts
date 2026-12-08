@@ -12,6 +12,13 @@ import type { ObjectStorage } from "../../infrastructure/storage/object-storage.
 import { Errors } from "../../shared/errors/app-error.js";
 import { type MenuImageView, toImageView } from "./images/index.js";
 import {
+  type OptionGroupView,
+  getItemOptionGroups,
+  setItemOptionGroups,
+  toGroupDef,
+} from "./options.js";
+import type { OptionGroupDef } from "./domain/options.js";
+import {
   type MenuTime,
   type ResolvedMenus,
   assertItemsOrderableAt,
@@ -20,6 +27,36 @@ import {
 } from "./scheduling/availability.js";
 
 export type { MenuImageView } from "./images/index.js";
+export {
+  type PlanInput,
+  type PlanView,
+  createPlan,
+  deletePlan,
+  listPlans,
+  updatePlan,
+} from "./plans.js";
+export {
+  type OptionGroupAdminView,
+  type OptionGroupInput,
+  type OptionGroupView,
+  type OptionView,
+  MAX_OPTIONS_PER_GROUP,
+  createOptionGroup,
+  deleteOptionGroup,
+  listOptionGroups,
+  setOptionAvailability,
+  updateOptionGroup,
+} from "./options.js";
+export {
+  type ChosenOption,
+  type OptionGroupDef,
+  type OptionProblem,
+  resolveOptions,
+} from "./domain/options.js";
+export {
+  ALLERGEN_CODES,
+  MENU_ITEM_TAG_CODES,
+} from "../../infrastructure/database/migrations/2026120801_menu_options.js";
 export {
   AVAILABILITY_MODES,
   MENU_TYPES,
@@ -70,12 +107,20 @@ export interface MenuItemView {
   version: number;
   /** Primary photo (delivery URLs + dimensions only), or null when the item has none (clients show a placeholder). */
   image: MenuImageView | null;
+  /** Display tags (recommended / popular / new / spicy). */
+  tags: string[];
+  /** Allergen codes (Japanese labeling standard). */
+  allergens: string[];
+  /** Attached option groups in display order (customer views: active groups only). */
+  optionGroups: OptionGroupView[];
 }
 
 export interface MenuCategoryView {
   id: string;
   name: LocalizedText;
   sortOrder: number;
+  /** False = hidden from customers and the POS (admin still sees it). */
+  isActive: boolean;
   items: MenuItemView[];
 }
 
@@ -97,7 +142,7 @@ export async function getMenu(
     .leftJoin("menu_category_translations as ten", (j) =>
       j.onRef("ten.category_id", "=", "c.id").on("ten.locale", "=", "en"),
     )
-    .select(["c.id", "c.sort_order", "tja.name as name_ja", "ten.name as name_en"])
+    .select(["c.id", "c.sort_order", "c.is_active", "tja.name as name_ja", "ten.name as name_en"])
     .where("c.location_id", "=", locationId);
   if (opts.publicView) catQuery = catQuery.where("c.is_active", "=", true);
   const categories = await catQuery.orderBy("c.sort_order").orderBy("c.id").execute();
@@ -127,6 +172,8 @@ export async function getMenu(
       "i.is_active",
       "i.sort_order",
       "i.version",
+      "i.tags",
+      "i.allergens",
       "tr.rate_bp",
       "tja.name as name_ja",
       "tja.description as desc_ja",
@@ -142,6 +189,12 @@ export async function getMenu(
     .where("i.location_id", "=", locationId);
   if (opts.publicView) itemQuery = itemQuery.where("i.is_active", "=", true);
   const items = await itemQuery.orderBy("i.sort_order").orderBy("i.id").execute();
+  const optionGroups = await getItemOptionGroups(
+    tx,
+    locationId,
+    items.map((i) => i.id),
+    { activeOnly: opts.publicView },
+  );
 
   const byCategory = new Map<string, MenuItemView[]>();
   for (const i of items) {
@@ -171,6 +224,9 @@ export async function getMenu(
               thumb_height: i.img_thumb_height ?? 0,
             })
           : null,
+      tags: i.tags,
+      allergens: i.allergens,
+      optionGroups: optionGroups.get(i.id) ?? [],
     };
     const list = byCategory.get(i.category_id) ?? [];
     list.push(view);
@@ -180,16 +236,51 @@ export async function getMenu(
     id: c.id,
     name: { ja: c.name_ja ?? "", en: c.name_en },
     sortOrder: c.sort_order,
+    isActive: c.is_active,
     items: byCategory.get(c.id) ?? [],
   }));
+}
+
+/**
+ * The customer-facing shape of an item (table QR and online storefront): no tax ids, codes, versions or admin-only
+ * flags. Option groups here are already active-only (public read model).
+ */
+export function toPublicMenuItem(i: MenuItemView) {
+  return {
+    id: i.id,
+    name: i.name,
+    description: i.description,
+    priceYen: i.priceYen,
+    isAvailable: i.isAvailable,
+    image: i.image,
+    tags: i.tags,
+    allergens: i.allergens,
+    optionGroups: i.optionGroups.map((g) => ({
+      id: g.id,
+      name: g.name,
+      minSelect: g.minSelect,
+      maxSelect: g.maxSelect,
+      isRequired: g.isRequired,
+      options: g.options.map((o) => ({
+        id: o.id,
+        name: o.name,
+        priceDeltaYen: o.priceDeltaYen,
+        isDefault: o.isDefault,
+        isAvailable: o.isAvailable,
+      })),
+    })),
+  };
 }
 
 export interface OrderableItem {
   id: string;
   nameJa: string;
   nameEn: string | null;
+  /** Item price now (time-of-day pricing applied), BEFORE options. */
   priceYen: number;
   taxRateBp: number;
+  /** Active option groups (rules engine input; `resolveOptions`). */
+  optionGroups: OptionGroupDef[];
 }
 
 /**
@@ -241,6 +332,7 @@ export async function getOrderableItems(
       nameEn: r.name_en,
       priceYen: r.price_yen,
       taxRateBp: channel === "takeout" ? (r.takeout_rate_bp ?? r.rate_bp) : r.rate_bp,
+      optionGroups: [],
     });
   }
   const missing = unique.filter((id) => !map.has(id));
@@ -249,6 +341,8 @@ export async function getOrderableItems(
   // Time-of-day pricing: charge the item's price on the menus available at the service time.
   const resolved = await assertItemsOrderableAt(tx, locationId, unique, at);
   for (const item of map.values()) item.priceYen = priceAt(resolved, item.id, item.priceYen);
+  const groups = await getItemOptionGroups(tx, locationId, unique, { activeOnly: true });
+  for (const item of map.values()) item.optionGroups = (groups.get(item.id) ?? []).map(toGroupDef);
   return map;
 }
 
@@ -370,6 +464,10 @@ export interface MenuItemInput {
   descriptionJa?: string | null | undefined;
   descriptionEn?: string | null | undefined;
   sortOrder?: number | undefined;
+  tags?: readonly string[] | undefined;
+  allergens?: readonly string[] | undefined;
+  /** Ordered option groups to attach. Omitted on update = unchanged. */
+  optionGroupIds?: readonly string[] | undefined;
 }
 
 export async function createMenuItem(
@@ -390,11 +488,15 @@ export async function createMenuItem(
       price_yen: input.priceYen,
       tax_rate_id: input.taxRateId,
       takeout_tax_rate_id: input.takeoutTaxRateId ?? null,
-      sort_order: input.sortOrder ?? 0,
+      sort_order: input.sortOrder ?? (await nextItemSortOrder(tx, input.categoryId)),
+      tags: [...new Set(input.tags ?? [])],
+      allergens: [...new Set(input.allergens ?? [])],
     })
     .returning("id")
     .executeTakeFirstOrThrow();
   await upsertItemTranslations(tx, tenantId, item.id, input);
+  if (input.optionGroupIds?.length)
+    await setItemOptionGroups(tx, tenantId, locationId, item.id, input.optionGroupIds);
   return item.id;
 }
 
@@ -426,7 +528,9 @@ export async function updateMenuItem(
       ...(input.takeoutTaxRateId === undefined
         ? {}
         : { takeout_tax_rate_id: input.takeoutTaxRateId }),
-      sort_order: input.sortOrder ?? 0,
+      ...(input.sortOrder === undefined ? {} : { sort_order: input.sortOrder }),
+      ...(input.tags === undefined ? {} : { tags: [...new Set(input.tags)] }),
+      ...(input.allergens === undefined ? {} : { allergens: [...new Set(input.allergens)] }),
       ...(input.isActive === undefined ? {} : { is_active: input.isActive }),
       version: eb("version", "+", 1),
       updated_at: new Date(),
@@ -438,6 +542,18 @@ export async function updateMenuItem(
   if (res.numUpdatedRows === 0n)
     throw Errors.conflict("version_conflict", "Menu item was changed by someone else");
   await upsertItemTranslations(tx, tenantId, itemId, input);
+  if (input.optionGroupIds !== undefined)
+    await setItemOptionGroups(tx, tenantId, locationId, itemId, input.optionGroupIds);
+}
+
+/** New items go to the end of their category unless a position is given. */
+async function nextItemSortOrder(tx: Tx, categoryId: string): Promise<number> {
+  const row = await tx
+    .selectFrom("menu_items")
+    .select((eb) => eb.fn.max<number | null>("sort_order").as("max"))
+    .where("category_id", "=", categoryId)
+    .executeTakeFirst();
+  return row?.max == null ? 0 : Math.min(100_000, row.max + 1);
 }
 
 export async function createCategory(
@@ -448,7 +564,11 @@ export async function createCategory(
 ): Promise<string> {
   const cat = await tx
     .insertInto("menu_categories")
-    .values({ tenant_id: tenantId, location_id: locationId, sort_order: input.sortOrder ?? 0 })
+    .values({
+      tenant_id: tenantId,
+      location_id: locationId,
+      sort_order: input.sortOrder ?? (await nextCategorySortOrder(tx, locationId)),
+    })
     .returning("id")
     .executeTakeFirstOrThrow();
   await tx
@@ -462,6 +582,136 @@ export async function createCategory(
       .execute();
   }
   return cat.id;
+}
+
+export interface CategoryInput {
+  nameJa: string;
+  nameEn?: string | null | undefined;
+  isActive?: boolean | undefined;
+}
+
+/** Renames a category and/or shows or hides it (hidden: not on the POS, table QR or online menus). */
+export async function updateCategory(
+  tx: Tx,
+  tenantId: string,
+  locationId: string,
+  categoryId: string,
+  input: CategoryInput,
+): Promise<void> {
+  const res = await tx
+    .updateTable("menu_categories")
+    .set(input.isActive === undefined ? { id: categoryId } : { is_active: input.isActive })
+    .where("id", "=", categoryId)
+    .where("location_id", "=", locationId)
+    .executeTakeFirst();
+  if (res.numUpdatedRows === 0n) throw Errors.notFound("menu category");
+  const rows: { locale: "ja" | "en"; name: string }[] = [{ locale: "ja", name: input.nameJa }];
+  if (input.nameEn) rows.push({ locale: "en", name: input.nameEn });
+  for (const r of rows) {
+    await tx
+      .insertInto("menu_category_translations")
+      .values({ tenant_id: tenantId, category_id: categoryId, ...r })
+      .onConflict((oc) => oc.columns(["category_id", "locale"]).doUpdateSet({ name: r.name }))
+      .execute();
+  }
+  if (!input.nameEn) {
+    await tx
+      .deleteFrom("menu_category_translations")
+      .where("category_id", "=", categoryId)
+      .where("locale", "=", "en")
+      .execute();
+  }
+}
+
+/**
+ * Deletes an EMPTY category. Items are never deleted with it (they may be referenced by orders): move or delete the
+ * items first, or hide the category instead.
+ */
+export async function deleteCategory(
+  tx: Tx,
+  locationId: string,
+  categoryId: string,
+): Promise<void> {
+  const own = await tx
+    .selectFrom("menu_categories")
+    .select("id")
+    .where("id", "=", categoryId)
+    .where("location_id", "=", locationId)
+    .executeTakeFirst();
+  if (!own) throw Errors.notFound("menu category");
+  const item = await tx
+    .selectFrom("menu_items")
+    .select("id")
+    .where("category_id", "=", categoryId)
+    .limit(1)
+    .executeTakeFirst();
+  if (item)
+    throw Errors.conflict(
+      "category_not_empty",
+      "Move or remove the items of this category before deleting it",
+    );
+  await tx.deleteFrom("menu_category_translations").where("category_id", "=", categoryId).execute();
+  await tx.deleteFrom("menu_categories").where("id", "=", categoryId).execute();
+}
+
+/** Drag-to-reorder: `ids` must be exactly the branch's categories, in the new order. */
+export async function reorderCategories(
+  tx: Tx,
+  locationId: string,
+  ids: readonly string[],
+): Promise<void> {
+  const rows = await tx
+    .selectFrom("menu_categories")
+    .select("id")
+    .where("location_id", "=", locationId)
+    .execute();
+  assertSameSet(
+    rows.map((r) => r.id),
+    ids,
+    "categoryIds",
+  );
+  for (const [index, id] of ids.entries()) {
+    await tx
+      .updateTable("menu_categories")
+      .set({ sort_order: index })
+      .where("id", "=", id)
+      .execute();
+  }
+}
+
+/** Drag-to-reorder within one category: `ids` must be exactly that category's items, in the new order. */
+export async function reorderItems(
+  tx: Tx,
+  locationId: string,
+  categoryId: string,
+  ids: readonly string[],
+): Promise<void> {
+  const rows = await tx
+    .selectFrom("menu_items")
+    .select("id")
+    .where("location_id", "=", locationId)
+    .where("category_id", "=", categoryId)
+    .execute();
+  if (rows.length === 0 && ids.length > 0) throw Errors.notFound("menu category");
+  assertSameSet(
+    rows.map((r) => r.id),
+    ids,
+    "itemIds",
+  );
+  for (const [index, id] of ids.entries()) {
+    // Position only: not a content change, so the item's version (edit concurrency) is left alone.
+    await tx.updateTable("menu_items").set({ sort_order: index }).where("id", "=", id).execute();
+  }
+}
+
+function assertSameSet(actual: readonly string[], given: readonly string[], field: string): void {
+  const a = new Set(actual);
+  if (
+    given.length !== a.size ||
+    new Set(given).size !== given.length ||
+    given.some((id) => !a.has(id))
+  )
+    throw Errors.validation({ [field]: "must list every entry exactly once" });
 }
 
 async function assertCategoryAndTax(
@@ -530,4 +780,13 @@ async function upsertItemTranslations(
       .where("locale", "=", "en")
       .execute();
   }
+}
+
+async function nextCategorySortOrder(tx: Tx, locationId: string): Promise<number> {
+  const row = await tx
+    .selectFrom("menu_categories")
+    .select((eb) => eb.fn.max<number | null>("sort_order").as("max"))
+    .where("location_id", "=", locationId)
+    .executeTakeFirst();
+  return row?.max == null ? 0 : row.max + 1;
 }

@@ -17,10 +17,12 @@ import {
   availableMenuIdsAt,
   getAvailableMenu,
   getOrderableItems,
+  toPublicMenuItem,
 } from "../../menus/index.js";
 import {
   type OrderLineInput,
   createOnlineOrder,
+  priceOrderLines,
   getOrderItems,
   voidOrder,
 } from "../../orders/index.js";
@@ -305,14 +307,7 @@ export async function getStorefront(
         .map((c) => ({
           id: c.id,
           name: c.name,
-          items: c.items.map((i) => ({
-            id: i.id,
-            name: i.name,
-            description: i.description,
-            priceYen: i.priceYen,
-            isAvailable: i.isAvailable,
-            image: i.image,
-          })),
+          items: c.items.map(toPublicMenuItem),
         }))
         .filter((c) => c.items.length > 0),
       // Restaurant-chosen (manual) features, limited to items customers can actually see.
@@ -395,11 +390,11 @@ export async function quoteOnlineOrder(
       "takeout",
       time,
     );
-    const lines = input.items.map((l) => {
-      const m = menu.get(l.menuItemId);
-      if (!m) throw Errors.unprocessable("item_not_found");
-      return { unitPriceYen: m.priceYen, quantity: l.quantity, taxRateBp: m.taxRateBp };
-    });
+    const lines = priceOrderLines(menu, input.items).map((l) => ({
+      unitPriceYen: l.unitPriceYen,
+      quantity: l.quantity,
+      taxRateBp: l.taxRateBp,
+    }));
     const priced = await priceOrder(tx, store, input.fulfillmentType, lines, address);
     return {
       ...priced.totals,
