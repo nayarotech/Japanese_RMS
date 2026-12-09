@@ -6,7 +6,7 @@
 import type { OnlineOrderContactDto, OnlineOrderDetailDto } from "@restaurant-platform/contracts";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
-import { Banner, Button, Spinner } from "../../components/ui";
+import { Banner, Button, CloseButton, Spinner } from "../../components/ui";
 import { newIdempotencyKey, staffApi } from "../../lib/api";
 import {
   formatDateTime,
@@ -431,9 +431,8 @@ function Panel({
   onClose: () => void;
   children: React.ReactNode;
 }) {
-  const t = useTranslations("online");
   return (
-    <div className="fixed inset-0 z-40 flex justify-end bg-black/30" onClick={onClose}>
+    <div className="fixed inset-0 z-40 flex justify-end bg-black/30">
       <aside
         role="dialog"
         aria-modal="true"
@@ -444,9 +443,7 @@ function Panel({
       >
         <header className="flex h-[65px] shrink-0 items-center gap-3 border-b border-line-2 px-5">
           <h2 className="text-[20px] font-bold">{title}</h2>
-          <Button className="ml-auto h-10 px-3 text-[13px]" onClick={onClose}>
-            {t("close")}
-          </Button>
+          <CloseButton onClick={onClose} className="ml-auto" />
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto p-5">{children}</div>
       </aside>

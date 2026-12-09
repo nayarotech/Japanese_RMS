@@ -204,7 +204,7 @@ test("disabling a member ends their access; re-enabling lets them sign in again"
   await expect(
     dialog.getByText("アクセスを再有効化しました。再びログインできます。"),
   ).toBeVisible();
-  await owner.getByRole("button", { name: "閉じる" }).click();
+  await owner.getByRole("button", { name: "閉じる" }).last().click(); // the footer button (the header × has the same name)
   // The list shows the history-preserving status filter.
   await owner.getByLabel("状態").selectOption({ label: "有効" });
   await expect(

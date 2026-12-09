@@ -273,7 +273,7 @@ test("the owner confirms the float, is blocked by an unpaid table, then closes s
   await page.screenshot({ path: test.info().outputPath("ipad-close-confirm.png") });
   await dialog.getByRole("button", { name: "締めを確定" }).click();
   await expect(dialog.getByTestId("close-done")).toContainText("締めが完了しました");
-  await dialog.getByRole("button", { name: "閉じる" }).click();
+  await dialog.getByRole("button", { name: "閉じる" }).last().click(); // the footer button (the header × has the same name)
 
   await expect(page.getByTestId("day-status")).toHaveText("締め済み");
   await expect(page.getByTestId("counted-cash")).toHaveText(yen(expected - 100));
@@ -368,7 +368,7 @@ test("only the owner reopens (password + reason); the manager closes again and t
   await close.getByRole("button", { name: "次へ" }).click();
   await close.getByRole("button", { name: "締めを確定" }).click();
   await expect(close.getByTestId("close-done")).toBeVisible();
-  await close.getByRole("button", { name: "閉じる" }).click();
+  await close.getByRole("button", { name: "閉じる" }).last().click(); // the footer button (the header × has the same name)
   await expect(manager.getByTestId("day-status")).toHaveText("締め済み");
   await manager.close();
 

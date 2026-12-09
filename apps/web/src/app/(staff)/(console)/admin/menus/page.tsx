@@ -24,7 +24,14 @@ import { type ReactNode, useCallback, useEffect, useId, useMemo, useState } from
 import { LangToggle } from "../../../../../components/LangToggle";
 import { MenuItemImage } from "../../../../../components/MenuItemImage";
 import { PageHeader } from "../../../../../components/PageHeader";
-import { Badge, Banner, Button, ConfirmButton, Spinner } from "../../../../../components/ui";
+import {
+  Badge,
+  Banner,
+  Button,
+  CloseButton,
+  ConfirmButton,
+  Spinner,
+} from "../../../../../components/ui";
 import { menuName, whenLabel } from "../../../../../features/menus/availability";
 import { useStaff } from "../../../../../features/staff/StaffProvider";
 import { ApiError, errorKey, staffApi } from "../../../../../lib/api";
@@ -546,12 +553,7 @@ function MenuEditor({
 
   const input = "mt-1 h-11 w-full rounded-[10px] border border-line px-3";
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4"
-      onClick={() => {
-        if (!saving) onClose();
-      }}
-    >
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4">
       <div
         role="dialog"
         aria-modal="true"
@@ -567,6 +569,11 @@ function MenuEditor({
             checked={draft.isActive}
             onChange={(v) => set({ isActive: v })}
             label={draft.isActive ? t("menuSchedule.active") : t("menuSchedule.inactive")}
+          />
+          <CloseButton
+            onClick={() => {
+              if (!saving) onClose();
+            }}
           />
         </div>
         <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-5">
