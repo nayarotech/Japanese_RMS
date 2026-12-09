@@ -18,6 +18,7 @@ import { Banner, Button, Dialog, Spinner } from "../../../../../components/ui";
 import { ApiError, errorKey, newIdempotencyKey, staffApi } from "../../../../../lib/api";
 import { formatYen, pickSnapshotName, ratePercent } from "../../../../../lib/format";
 import { useRealtime } from "../../../../../lib/realtime";
+import { OptionLines } from "../../../../../components/OptionLines";
 
 const KEYS = ["7", "8", "9", "4", "5", "6", "1", "2", "3", "C", "0", "00"] as const;
 const MAX_DIGITS = 8;
@@ -131,16 +132,13 @@ export default function CheckoutPage() {
               >
                 <span className="min-w-0 flex-1">
                   {pickSnapshotName(l.nameJa, l.nameEn, locale)}
-                  {l.options.length > 0 && (
-                    <span className="block text-[12px] text-ink-2">
-                      {l.options
-                        .map(
-                          (o) =>
-                            `${pickSnapshotName(o.nameJa, o.nameEn, locale)}${o.priceDeltaYen ? ` (${o.priceDeltaYen > 0 ? "+" : "−"}${formatYen(Math.abs(o.priceDeltaYen), locale)})` : ""}`,
-                        )
-                        .join(" / ")}
-                    </span>
-                  )}
+                  <OptionLines
+                    className="text-[12px] text-ink-2"
+                    names={l.options.map(
+                      (o) =>
+                        `${pickSnapshotName(o.nameJa, o.nameEn, locale)}${o.priceDeltaYen ? ` (${o.priceDeltaYen > 0 ? "+" : "−"}${formatYen(Math.abs(o.priceDeltaYen), locale)})` : ""}`,
+                    )}
+                  />
                   {l.note && <span className="block text-[11px] text-muted">{l.note}</span>}
                 </span>
                 <span className="text-muted">×{l.quantity}</span>

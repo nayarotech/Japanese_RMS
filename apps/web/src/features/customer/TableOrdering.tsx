@@ -50,6 +50,7 @@ import { staffApi } from "../../lib/api";
 import { useRealtime } from "../../lib/realtime";
 import { CallStaffButton, PlanBanner, usePlanClock } from "./plan";
 import { PREVIEW_REFRESH } from "./preview";
+import { OptionLines } from "../../components/OptionLines";
 
 type Message = { tone: "error" | "ok" | "info"; text: string };
 const STAGES: KitchenItemStatus[] = ["queued", "preparing", "ready", "served"];
@@ -640,13 +641,12 @@ function TableView({
                           <span className="block text-[15px] leading-snug font-semibold break-words [word-break:auto-phrase]">
                             {pickSnapshotName(i.nameJa, i.nameEn, locale)}
                           </span>
-                          {i.options.length > 0 && (
-                            <span className="mt-0.5 block text-[13px] break-words text-ink-2">
-                              {i.options
-                                .map((o) => pickSnapshotName(o.nameJa, o.nameEn, locale))
-                                .join(" / ")}
-                            </span>
-                          )}
+                          <OptionLines
+                            className="mt-0.5 text-[13px] break-words text-ink-2"
+                            names={i.options.map((o) =>
+                              pickSnapshotName(o.nameJa, o.nameEn, locale),
+                            )}
+                          />
                           {i.note && (
                             <span className="mt-1 flex items-start gap-1 text-[12px] break-words text-muted">
                               <Icon.Note className="mt-px size-3.5 shrink-0" />

@@ -11,6 +11,7 @@ import { formatYen, pickName } from "../../lib/format";
 import { type Cart, NOTE_MAX, type ResolvedLine, noteLength } from "./cart";
 import { selectedOptionNames } from "./options";
 import { EmptyState, Icon, QuantityStepper } from "./ui";
+import { OptionLines } from "../../components/OptionLines";
 
 export function CartPanel({
   cart,
@@ -119,11 +120,10 @@ export function CartItem({
               </span>
             )}
           </div>
-          {optionNames.length > 0 && (
-            <p className="mt-0.5 text-[13px] leading-snug break-words text-ink-2">
-              {optionNames.join(" / ")}
-            </p>
-          )}
+          <OptionLines
+            className="mt-0.5 text-[13px] leading-snug break-words text-ink-2"
+            names={optionNames}
+          />
           {line.problem ? (
             <p className="mt-1 text-[13px] font-bold text-brand-dark">
               {line.problem === "removed"

@@ -50,6 +50,7 @@ import {
   ratePercent,
 } from "../../../../../lib/format";
 import { useRealtime } from "../../../../../lib/realtime";
+import { OptionLines } from "../../../../../components/OptionLines";
 
 interface CartLine {
   key: string;
@@ -440,7 +441,9 @@ export default function PosPage() {
                               menuById.get(l.item.id) ?? l.item,
                               l.optionIds,
                               (n) => pickName(n, locale),
-                            ).join(" / ")}
+                            )
+                              .map((n) => `+${n}`)
+                              .join("  ")}
                           </button>
                         )}
                         {!orderableIds.has(l.item.id) ? (
@@ -515,13 +518,10 @@ export default function PosPage() {
                       <span className="w-6 font-semibold">×{i.quantity}</span>
                       <span className="min-w-0 flex-1">
                         {pickSnapshotName(i.nameJa, i.nameEn, locale)}
-                        {i.options.length > 0 && (
-                          <span className="block text-[12px] text-muted">
-                            {i.options
-                              .map((o) => pickSnapshotName(o.nameJa, o.nameEn, locale))
-                              .join(" / ")}
-                          </span>
-                        )}
+                        <OptionLines
+                          className="text-[12px] text-muted"
+                          names={i.options.map((o) => pickSnapshotName(o.nameJa, o.nameEn, locale))}
+                        />
                         {i.note && (
                           <span className="ml-1 rounded bg-brand-tint px-1.5 text-[11px] font-semibold text-brand">
                             {i.note}

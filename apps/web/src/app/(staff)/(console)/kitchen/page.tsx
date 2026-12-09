@@ -16,6 +16,7 @@ import { useStaff } from "../../../../features/staff/StaffProvider";
 import { errorKey, staffApi } from "../../../../lib/api";
 import { formatTime, minutesSince, pickSnapshotName } from "../../../../lib/format";
 import { useRealtime } from "../../../../lib/realtime";
+import { OptionLines } from "../../../../components/OptionLines";
 
 type View = "preparing" | "ready";
 
@@ -212,13 +213,12 @@ export default function KitchenPage() {
                                 >
                                   {pickSnapshotName(i.nameJa, i.nameEn, locale)}
                                 </p>
-                                {i.options.length > 0 && (
-                                  <p className="mt-0.5 text-[15px] font-bold text-ink">
-                                    {i.options
-                                      .map((o) => pickSnapshotName(o.nameJa, o.nameEn, locale))
-                                      .join(" / ")}
-                                  </p>
-                                )}
+                                <OptionLines
+                                  className="mt-0.5 text-[15px] leading-snug font-bold text-ink"
+                                  names={i.options.map((o) =>
+                                    pickSnapshotName(o.nameJa, o.nameEn, locale),
+                                  )}
+                                />
                                 {i.note && (
                                   <p className="mt-0.5 inline-block rounded bg-brand-tint px-1.5 text-[12px] font-semibold text-brand">
                                     {i.note}

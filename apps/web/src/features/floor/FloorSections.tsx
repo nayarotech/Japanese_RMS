@@ -8,6 +8,7 @@ import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { pickSnapshotName } from "../../lib/format";
+import { OptionLines } from "../../components/OptionLines";
 
 export interface TableGroup {
   tableSessionId: string;
@@ -153,11 +154,10 @@ export function ReadyTaskCard({
               <p className="text-[16px] leading-snug font-semibold break-words">
                 {pickSnapshotName(i.nameJa, i.nameEn, locale)}
               </p>
-              {i.options.length > 0 && (
-                <p className="mt-0.5 text-[13px] font-semibold break-words text-ink-2">
-                  {i.options.map((o) => pickSnapshotName(o.nameJa, o.nameEn, locale)).join(" / ")}
-                </p>
-              )}
+              <OptionLines
+                className="mt-0.5 text-[13px] font-semibold break-words text-ink-2"
+                names={i.options.map((o) => pickSnapshotName(o.nameJa, o.nameEn, locale))}
+              />
               <div className="mt-1 flex flex-wrap items-center gap-1.5">
                 {i.note && (
                   <span className="rounded-[6px] bg-brand-tint px-1.5 py-0.5 text-[12px] font-bold break-words text-brand-dark">
