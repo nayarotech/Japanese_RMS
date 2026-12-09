@@ -570,6 +570,8 @@ function CategoryDialog({
   return (
     <Dialog
       title={category ? t("adminMenu.editCategory") : t("adminMenu.addCategory")}
+      closeLabel={t("common.close")}
+      backdropClose={false}
       onClose={() => {
         if (!saving) onClose();
       }}
@@ -731,6 +733,8 @@ function ItemDialog({
   return (
     <Dialog
       title={item ? t("adminMenu.editItem") : t("adminMenu.addItem")}
+      closeLabel={t("common.close")}
+      backdropClose={false}
       onClose={() => {
         if (!saving) onClose();
       }}

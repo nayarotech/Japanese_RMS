@@ -85,17 +85,23 @@ export function Dialog({
   children,
   onClose,
   wide = false,
+  closeLabel,
+  backdropClose = true,
 }: {
   title: string;
   children: ReactNode;
   onClose: () => void;
   /** Wider panel for multi-step flows (still a bottom sheet on phones). */
   wide?: boolean;
+  /** Shows a × button in the header (its accessible name). */
+  closeLabel?: string;
+  /** false: a click outside the panel does nothing (forms where a stray click would lose typed input). */
+  backdropClose?: boolean;
 }) {
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center"
-      onClick={onClose}
+      onClick={backdropClose ? onClose : undefined}
     >
       <div
         role="dialog"
@@ -106,7 +112,31 @@ export function Dialog({
           e.stopPropagation();
         }}
       >
-        <h2 className="mb-4 text-[18px] font-bold">{title}</h2>
+        {closeLabel ? (
+          <div className="mb-4 flex items-start gap-3">
+            <h2 className="min-w-0 flex-1 text-[18px] font-bold">{title}</h2>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={closeLabel}
+              className="-mt-1 -mr-1 grid h-9 w-9 shrink-0 place-items-center rounded-full text-ink-2 hover:bg-panel"
+            >
+              <svg
+                aria-hidden
+                viewBox="0 0 24 24"
+                className="h-5 w-5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2.2}
+                strokeLinecap="round"
+              >
+                <path d="M6 6l12 12M18 6L6 18" />
+              </svg>
+            </button>
+          </div>
+        ) : (
+          <h2 className="mb-4 text-[18px] font-bold">{title}</h2>
+        )}
         {children}
       </div>
     </div>
