@@ -443,7 +443,7 @@ export default function PosPage() {
                               (n) => pickName(n, locale),
                             )
                               .map((n) => `+${n}`)
-                              .join("  ")}
+                              .join(" / ")}
                           </button>
                         )}
                         {!orderableIds.has(l.item.id) ? (
