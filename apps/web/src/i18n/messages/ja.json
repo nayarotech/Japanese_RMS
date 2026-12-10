@@ -1614,7 +1614,6 @@
     "deleteConfirm": "「{name}」を削除しますか？このプリンターでレシートを印刷できなくなります。",
     "brand": "メーカー",
     "model": "機種",
-    "otherModel": "その他の機種（印刷画面から印刷）",
     "name": "プリンター名",
     "namePlaceholder": "例：レジ",
     "paper": "用紙幅",
@@ -1645,12 +1644,17 @@
     "brands": {
       "epson": "エプソン",
       "star": "スター精密",
-      "other": "その他"
+      "other": "その他",
+      "seiko": "セイコーインスツル（SII）"
     },
     "connection": {
       "epson_sdp": "エプソン Server Direct Print で接続します（プリンターにインターネット接続が必要）。",
       "star_cloudprnt": "スター CloudPRNT で接続します（プリンターにインターネット接続が必要）。",
-      "browser": "クラウド印刷なし：この端末の印刷画面とプリンタードライバーで印刷します。"
+      "browser": "クラウド印刷なし：この端末の印刷画面とプリンタードライバーで印刷します。",
+      "star_passprnt": "無料アプリ「Star PassPRNT」を使い、このタブレットから印刷します（プリンターはBluetoothでペアリング）。",
+      "epson_tmassistant": "無料アプリ「Epson TM Print Assistant」を使い、このタブレットから印刷します（Bluetooth または同じLAN）。",
+      "sii_agent": "無料アプリ「SII URL Print Agent」を使い、このタブレットから印刷します（Bluetooth または同じLAN）。",
+      "rawbt": "Androidのみ：無料アプリ「RawBT」を使い、Bluetooth接続のESC/POSレシートプリンターで印刷します。"
     },
     "steps": {
       "epson": {
@@ -1678,6 +1682,70 @@
     "printed": "{name} で印刷しました。",
     "printFailed": "{name} がエラーを返しました（{reason}）。用紙とカバーを確認してください。",
     "printWaiting": "{name} に送信しましたが、まだ受け取られていません。電源と接続を確認してください。",
-    "renderFailed": "レシートを印刷用に準備できませんでした。"
+    "renderFailed": "レシートを印刷用に準備できませんでした。",
+    "connectionLabel": "接続方法",
+    "connectionKind": {
+      "epson_sdp": "LAN / Wi-Fi（クラウド印刷・どの端末からでも）",
+      "star_cloudprnt": "LAN / Wi-Fi（クラウド印刷・どの端末からでも）",
+      "epson_tmassistant": "タブレットとBluetooth（TM Print Assistant アプリ）",
+      "star_passprnt": "タブレットとBluetooth（PassPRNT アプリ）",
+      "sii_agent": "タブレットとBluetooth または LAN（SII URL Print Agent アプリ）",
+      "rawbt": "AndroidタブレットとBluetooth（RawBT アプリ）",
+      "browser": "印刷画面（この端末のプリンタードライバー）"
+    },
+    "otherModels": {
+      "rawbt": "Bluetoothレシートプリンター全般（Android）",
+      "browser": "その他の機種（印刷画面から印刷）"
+    },
+    "apps": {
+      "star_passprnt": "Star PassPRNT アプリ経由",
+      "epson_tmassistant": "Epson TM Print Assistant アプリ経由",
+      "sii_agent": "SII URL Print Agent アプリ経由",
+      "rawbt": "RawBT アプリ経由（Android）"
+    },
+    "opening": {
+      "star_passprnt": "Star PassPRNT を開いて印刷しています… 何も起きない場合はアプリをインストールしてください（設定 → プリンター → 設定方法）。",
+      "epson_tmassistant": "Epson TM Print Assistant を開いて印刷しています… 何も起きない場合はアプリをインストールしてください（設定 → プリンター → 設定方法）。",
+      "sii_agent": "SII URL Print Agent を開いて印刷しています… 何も起きない場合はアプリをインストールしてください（設定 → プリンター → 設定方法）。",
+      "rawbt": "RawBT に送信しています… 何も起きない場合はアプリをインストールしてください（設定 → プリンター → 設定方法）。"
+    },
+    "devicePrinted": "レシートを印刷しました。",
+    "deviceFailed": "プリンターアプリで印刷できませんでした：{reason}",
+    "tapToPrint": "「印刷」をタップすると、ペアリング済みのプリンターで印刷します。",
+    "appIntro": "{model} はこのタブレットから{app}で印刷します。レシートを印刷するタブレットごとに一度だけ設定してください：",
+    "appSteps": {
+      "star_passprnt": {
+        "1": "このタブレットに無料アプリ「Star PassPRNT」をインストールします（下のボタン）。",
+        "2": "プリンターの電源を入れ、タブレットのBluetooth設定でペアリングします。",
+        "3": "PassPRNT を開き、設定でプリンターと用紙幅を選びます。",
+        "4": "この画面に戻り「テスト印刷」を押します。PassPRNT が印刷してこの画面に戻ります。"
+      },
+      "epson_tmassistant": {
+        "1": "このタブレットに無料アプリ「Epson TM Print Assistant」をインストールします（下のボタン）。",
+        "2": "プリンターの電源を入れ、タブレットのBluetooth設定でペアリングします（または同じLAN / Wi-Fiに接続）。",
+        "3": "TM Print Assistant を開き、プリンターを選択します。",
+        "4": "この画面に戻り「テスト印刷」を押します。アプリが印刷してこの画面に戻ります。"
+      },
+      "sii_agent": {
+        "1": "このタブレットに無料アプリ「SII URL Print Agent」をインストールします（下のボタン）。",
+        "2": "プリンターの電源を入れ、タブレットのBluetooth設定でペアリングします（または同じLAN / Wi-Fiに接続）。",
+        "3": "SII URL Print Agent を開き「PRINTER SELECT」でプリンターを選びます。",
+        "4": "この画面に戻り「テスト印刷」を押します。アプリが印刷してこの画面に戻ります。"
+      },
+      "rawbt": {
+        "1": "このAndroidタブレットに無料アプリ「RawBT」をインストールします（下のボタン）。",
+        "2": "プリンターの電源を入れ、タブレットのBluetooth設定でペアリングします。",
+        "3": "RawBT を開き、プリンターと用紙幅（58 / 80 mm）を選びます。",
+        "4": "この画面に戻り「テスト印刷」を押します。"
+      }
+    },
+    "appNote": {
+      "star_passprnt": "iPad・Androidで使えます。スター精密のプリンターのみ。",
+      "epson_tmassistant": "iPad・Androidで使えます。エプソンのプリンターのみ。",
+      "sii_agent": "iPad・Androidで使えます。SII RP-F10、RP-E10/E11、MP-B20、MP-B30 に対応。",
+      "rawbt": "Androidのみ（iPadは他社のBluetoothプリンターに対応していません）。一般的な58 / 80 mm のBluetoothレシートプリンターで使えます。"
+    },
+    "appStore": "App Store（iPad）",
+    "googlePlay": "Google Play（Android）"
   }
 }

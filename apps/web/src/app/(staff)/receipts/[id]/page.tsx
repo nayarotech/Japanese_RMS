@@ -3,11 +3,19 @@
  * Receipt from the immutable receipt snapshot, printed on a printer chosen INSIDE the app:
  * - a cloud printer from Settings → Printers (Epson / Star): the receipt is rendered to an image and queued; the
  *   printer collects it, so no print dialog appears and any device can print;
+ * - a Bluetooth printer paired with this tablet (Star / Epson / Seiko / any printer on Android): the receipt image is
+ *   handed to the maker's print app, which prints it and comes back here with the result;
  * - a printer set up as "other model", or "this device's print dialog": the browser prints one receipt-sized page at
  *   the printer's paper width (58 mm, 80 mm or custom, remembered per device).
- * `?print=1` (from checkout) prints on the branch's default printer as soon as the receipt has loaded.
+ * `?print=1` (from checkout) prints on the branch's default printer as soon as the receipt has loaded (printing
+ * through a device app needs a tap: browsers only open other apps from a tap).
  */
-import type { PrinterDto, PrintersResponse, ReceiptDto } from "@restaurant-platform/contracts";
+import {
+  type PrinterDto,
+  type PrintersResponse,
+  type ReceiptDto,
+  isCloudConnection,
+} from "@restaurant-platform/contracts";
 import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -15,6 +23,12 @@ import { useEffect, useRef, useState } from "react";
 import { Banner, Button, Spinner } from "../../../../components/ui";
 import { errorKey, staffApi } from "../../../../lib/api";
 import { sendToCloudPrinter } from "../../../../features/receipt/cloud";
+import {
+  deviceLink,
+  isDeviceConnection,
+  openDeviceLink,
+  readDeviceResult,
+} from "../../../../features/receipt/device";
 import {
   CUSTOM_MAX_MM,
   CUSTOM_MIN_MM,
@@ -53,6 +67,13 @@ export default function ReceiptPage() {
   useEffect(() => {
     setDevice(loadPrinterSettings());
     setAutoPrint(new URLSearchParams(window.location.search).get("print") === "1");
+    const back = readDeviceResult();
+    if (back)
+      setStatus(
+        back.ok
+          ? { tone: "ok", text: t("printers.devicePrinted") }
+          : { tone: "error", text: t("printers.deviceFailed", { reason: back.message ?? "" }) },
+      );
     staffApi
       .get<PrintersResponse>("/printers")
       .then((r) => {
@@ -61,18 +82,31 @@ export default function ReceiptPage() {
         if (def) setTarget(def.id);
       })
       .catch(() => setPrinters([]));
+    // Runs once on load; `t` is stable for the page's lifetime.
   }, []);
   const updateDevice = (next: PrinterSettings) => {
     setDevice(next);
     savePrinterSettings(next);
   };
   const chosen = printers?.find((p) => p.id === target) ?? null;
-  const cloud = chosen !== null && modelOf(chosen.model)?.connection !== "browser";
+  const connection = chosen ? modelOf(chosen.model)?.connection : undefined;
+  const cloud = isCloudConnection(connection);
+  const viaApp = isDeviceConnection(connection);
   const paperMm = chosen ? chosen.paperMm : device ? paperWidthMm(device) : 80;
   const printableMm = printableWidthMm(paperMm);
 
   async function print() {
     if (!receipt) return;
+    if (chosen && isDeviceConnection(connection)) {
+      try {
+        const job = await renderReceipt(receipt, (k, v) => t(k, v), locale, chosen.paperMm);
+        setStatus({ tone: "info", text: t(`printers.opening.${connection}`) });
+        openDeviceLink(deviceLink(connection, job, chosen.paperMm));
+      } catch {
+        setStatus({ tone: "error", text: t("printers.renderFailed") });
+      }
+      return;
+    }
     if (!chosen || !cloud) {
       if (sheet.current) printReceiptElement(sheet.current, paperMm);
       return;
@@ -113,7 +147,8 @@ export default function ReceiptPage() {
     // Print once, when everything has loaded; wait for the receipt to lay out at the chosen width first.
     const timer = setTimeout(() => {
       printed.current = true;
-      void print();
+      if (viaApp) setStatus({ tone: "info", text: t("printers.tapToPrint") });
+      else void print();
     }, 300);
     return () => clearTimeout(timer);
     // `print` reads the latest state; re-running on its identity would print twice.
@@ -149,13 +184,14 @@ export default function ReceiptPage() {
           >
             {(printers ?? []).map((p) => {
               const m = modelOf(p.model);
-              const isCloud = m?.connection !== "browser";
               return (
                 <option key={p.id} value={p.id}>
                   {p.name} ({m?.name ?? p.model}, {p.paperMm}mm)
-                  {isCloud
+                  {isCloudConnection(m?.connection)
                     ? ` · ${p.online ? t("printers.online") : t("printers.neverConnected")}`
-                    : ""}
+                    : isDeviceConnection(m?.connection)
+                      ? ` · ${t(`printers.apps.${m.connection}`)}`
+                      : ""}
                 </option>
               );
             })}
@@ -202,7 +238,7 @@ export default function ReceiptPage() {
             )}
           </div>
         )}
-        {!cloud && (
+        {!cloud && !viaApp && (
           <p className="text-[12px] text-muted">
             {t("receipt.printHint", { paper: paperMm, printable: printableMm })}
           </p>

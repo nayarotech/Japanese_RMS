@@ -100,6 +100,35 @@ describe("printer settings", () => {
     expect(job.status).toBe(422);
     expect(job.body.error.code).toBe("printer_not_cloud");
   });
+
+  it("Bluetooth models print through the maker's app on the tablet: no URL, no cloud jobs", async () => {
+    for (const [name, model, paperMm] of [
+      ["Seiko tablet", "sii_rp_f10", 80],
+      ["Star tablet", "star_sm_l200_app", 58],
+      ["Epson tablet", "epson_tm_m30iii_app", 80],
+      ["Android tablet", "other_rawbt", 58],
+    ] as const) {
+      const res = await owner.post("/printers", { name, model, paperMm });
+      expect(res.status, JSON.stringify(res.body)).toBe(201);
+      const p = (await printers(owner)).find((x) => x.name === name)!;
+      expect(p).toMatchObject({ model, paperMm, deviceToken: null, online: false });
+      const job = await cashier.post(`/printers/${p.id}/jobs`, {
+        kind: "test",
+        ...raster(paperMm === 58 ? 384 : 576, 8),
+      });
+      expect(job.status).toBe(422);
+      expect(job.body.error.code).toBe("printer_not_cloud");
+      expect((await owner.del(`/printers/${p.id}`)).status).toBe(204);
+    }
+    // Paper widths follow the model: the SM-L200 takes 58 mm only.
+    const wide = await owner.post("/printers", {
+      name: "Too wide",
+      model: "star_sm_l200_app",
+      paperMm: 80,
+    });
+    expect(wide.status).toBe(422);
+    expect(wide.body.error.code).toBe("unsupported_paper_width");
+  });
 });
 
 describe("Epson Server Direct Print", () => {

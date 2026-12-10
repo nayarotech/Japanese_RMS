@@ -3,11 +3,12 @@
  *
  * Cloud models (Epson Server Direct Print, Star CloudPRNT) poll this server with a secret token in their URL; the app
  * renders each receipt into a 1-bit raster and queues it here, so printing works from any device or browser. Models
- * without cloud printing ("browser") print through the device's own print dialog and never get a token or jobs.
+ * without cloud printing (the device prints through a maker's app or its print dialog) never get a token or jobs.
  */
 import { inflateSync } from "node:zlib";
 import {
   PRINTER_MODELS,
+  isCloudConnection,
   type PrinterDto,
   type PrinterModel,
   type PrintJobDto,
@@ -66,7 +67,7 @@ type PrinterRow = {
 };
 
 function toDto(r: PrinterRow, revealToken: boolean, now: Date): PrinterDto {
-  const cloud = printerModel(r.model)?.connection !== "browser";
+  const cloud = isCloudConnection(printerModel(r.model)?.connection);
   return {
     id: r.id,
     name: r.name,
@@ -168,7 +169,7 @@ export async function createPrinter(
     })
     .returning("id")
     .executeTakeFirstOrThrow();
-  if (model.connection !== "browser") await issueToken(tx, ctx, row.id);
+  if (isCloudConnection(model.connection)) await issueToken(tx, ctx, row.id);
   await recordAudit(tx, ctx, {
     action: "printer.created",
     targetType: "printer",
@@ -208,8 +209,8 @@ export async function updatePrinter(
     }))
     .where("id", "=", printerId)
     .execute();
-  const wasCloud = printerModel(current.model)?.connection !== "browser";
-  const isCloud = model.connection !== "browser";
+  const wasCloud = isCloudConnection(printerModel(current.model)?.connection);
+  const isCloud = isCloudConnection(model.connection);
   if (!isCloud && wasCloud) await revokeTokens(tx, printerId);
   if (isCloud && (!wasCloud || input.newToken === true)) {
     await revokeTokens(tx, printerId);
@@ -256,8 +257,11 @@ export async function createPrintJob(
     .where("location_id", "=", ctx.locationId)
     .executeTakeFirst();
   if (!printer) throw Errors.notFound("printer");
-  if (printerModel(printer.model)?.connection === "browser")
-    throw Errors.unprocessable("printer_not_cloud", "This printer prints through the print dialog");
+  if (!isCloudConnection(printerModel(printer.model)?.connection))
+    throw Errors.unprocessable(
+      "printer_not_cloud",
+      "This printer prints from the device, not through the cloud",
+    );
   if (input.widthDots % 8 !== 0 || input.widthDots > printableDots(printer.paper_mm))
     throw Errors.validation({ widthDots: "wider than the printer's paper" });
   let raster: Buffer;

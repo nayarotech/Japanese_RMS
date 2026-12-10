@@ -1614,7 +1614,6 @@
     "deleteConfirm": "Remove “{name}”? It will no longer print receipts.",
     "brand": "Maker",
     "model": "Model",
-    "otherModel": "Other model (print dialog)",
     "name": "Printer name",
     "namePlaceholder": "e.g. Register",
     "paper": "Paper width",
@@ -1645,12 +1644,17 @@
     "brands": {
       "epson": "Epson",
       "star": "Star Micronics",
-      "other": "Other"
+      "other": "Other",
+      "seiko": "Seiko Instruments (SII)"
     },
     "connection": {
       "epson_sdp": "Connects with Epson Server Direct Print (the printer needs internet access).",
       "star_cloudprnt": "Connects with Star CloudPRNT (the printer needs internet access).",
-      "browser": "No cloud printing: receipts print through this device's print dialog and printer driver."
+      "browser": "No cloud printing: receipts print through this device's print dialog and printer driver.",
+      "star_passprnt": "Prints from this tablet through the free Star PassPRNT app (printer paired by Bluetooth).",
+      "epson_tmassistant": "Prints from this tablet through the free Epson TM Print Assistant app (printer paired by Bluetooth or on the LAN).",
+      "sii_agent": "Prints from this tablet through the free SII URL Print Agent app (printer paired by Bluetooth or on the LAN).",
+      "rawbt": "Android only: prints from this tablet through the free RawBT app on any Bluetooth ESC/POS receipt printer."
     },
     "steps": {
       "epson": {
@@ -1678,6 +1682,70 @@
     "printed": "Printed on {name}.",
     "printFailed": "{name} reported an error ({reason}). Check paper and cover.",
     "printWaiting": "Sent to {name}, which has not collected it yet: check that it is on and connected.",
-    "renderFailed": "The receipt could not be prepared for printing."
+    "renderFailed": "The receipt could not be prepared for printing.",
+    "connectionLabel": "Connection",
+    "connectionKind": {
+      "epson_sdp": "LAN / Wi-Fi (cloud printing, any device)",
+      "star_cloudprnt": "LAN / Wi-Fi (cloud printing, any device)",
+      "epson_tmassistant": "Bluetooth with the tablet (TM Print Assistant app)",
+      "star_passprnt": "Bluetooth with the tablet (PassPRNT app)",
+      "sii_agent": "Bluetooth or LAN with the tablet (SII URL Print Agent app)",
+      "rawbt": "Bluetooth with an Android tablet (RawBT app)",
+      "browser": "Print dialog (printer driver on this device)"
+    },
+    "otherModels": {
+      "rawbt": "Any Bluetooth receipt printer (Android)",
+      "browser": "Other model (print dialog)"
+    },
+    "apps": {
+      "star_passprnt": "via Star PassPRNT app",
+      "epson_tmassistant": "via Epson TM Print Assistant app",
+      "sii_agent": "via SII URL Print Agent app",
+      "rawbt": "via RawBT app (Android)"
+    },
+    "opening": {
+      "star_passprnt": "Opening Star PassPRNT to print… If nothing happens, install the app (Settings → Printers → Setup).",
+      "epson_tmassistant": "Opening Epson TM Print Assistant to print… If nothing happens, install the app (Settings → Printers → Setup).",
+      "sii_agent": "Opening SII URL Print Agent to print… If nothing happens, install the app (Settings → Printers → Setup).",
+      "rawbt": "Sending to RawBT to print… If nothing happens, install the app (Settings → Printers → Setup)."
+    },
+    "devicePrinted": "Receipt printed.",
+    "deviceFailed": "The printer app could not print: {reason}",
+    "tapToPrint": "Tap Print to print this receipt on the paired printer.",
+    "appIntro": "{model} prints from this tablet {app}. Do this once on each tablet that prints receipts:",
+    "appSteps": {
+      "star_passprnt": {
+        "1": "Install the free Star PassPRNT app on this tablet (buttons below).",
+        "2": "Turn the printer on and pair it in the tablet's Bluetooth settings.",
+        "3": "Open PassPRNT, choose the printer in its settings and set the paper width.",
+        "4": "Come back here and press Test print. PassPRNT prints and returns to this screen."
+      },
+      "epson_tmassistant": {
+        "1": "Install the free Epson TM Print Assistant app on this tablet (buttons below).",
+        "2": "Turn the printer on and pair it in the tablet's Bluetooth settings (or connect it to the same LAN / Wi-Fi).",
+        "3": "Open TM Print Assistant and select the printer.",
+        "4": "Come back here and press Test print. The app prints and returns to this screen."
+      },
+      "sii_agent": {
+        "1": "Install the free SII URL Print Agent app on this tablet (buttons below).",
+        "2": "Turn the printer on and pair it in the tablet's Bluetooth settings (or connect it to the same LAN / Wi-Fi).",
+        "3": "Open SII URL Print Agent, tap PRINTER SELECT and choose the printer.",
+        "4": "Come back here and press Test print. The app prints and returns to this screen."
+      },
+      "rawbt": {
+        "1": "Install the free RawBT app on this Android tablet (button below).",
+        "2": "Turn the printer on and pair it in the tablet's Bluetooth settings.",
+        "3": "Open RawBT, choose the printer and set the paper width (58 or 80 mm).",
+        "4": "Come back here and press Test print."
+      }
+    },
+    "appNote": {
+      "star_passprnt": "Works on iPad and Android. Only Star printers.",
+      "epson_tmassistant": "Works on iPad and Android. Only Epson printers.",
+      "sii_agent": "Works on iPad and Android with SII RP-F10, RP-E10/E11, MP-B20 and MP-B30.",
+      "rawbt": "Android only (iPad does not allow other Bluetooth printers). Works with most cheap 58/80 mm Bluetooth receipt printers."
+    },
+    "appStore": "App Store (iPad)",
+    "googlePlay": "Google Play (Android)"
   }
 }

@@ -1291,20 +1291,39 @@ export interface DailySalesViewDto {
 // ---------------------------------------------------------------- receipt printers
 
 /**
- * How a printer model is reached:
- * - `epson_sdp`: Epson "Server Direct Print": the printer polls our server over HTTPS for jobs.
- * - `star_cloudprnt`: Star "CloudPRNT": the same idea, Star's protocol.
- * - `browser`: no cloud printing: the device prints through its own print dialog / driver.
+ * How a printer model is reached (the restaurant picks maker → connection → model, as in AirREGI):
+ * Cloud (LAN / Wi-Fi: the printer itself polls our server over HTTPS, works from any device):
+ * - `epson_sdp`: Epson "Server Direct Print".
+ * - `star_cloudprnt`: Star "CloudPRNT".
+ * On the device (the tablet/phone running the POS hands the receipt to the maker's free print app, which prints on a
+ * printer paired by Bluetooth, or reached over LAN/USB, from that device):
+ * - `star_passprnt`: Star PassPRNT app (iPad / Android).
+ * - `epson_tmassistant`: Epson TM Print Assistant app (iPad / Android).
+ * - `sii_agent`: SII URL Print Agent app (iPad / Android), Seiko printers.
+ * - `rawbt`: RawBT app (Android only), any ESC/POS Bluetooth printer.
+ * - `browser`: the device's own print dialog / driver.
  */
-export type PrinterConnection = "epson_sdp" | "star_cloudprnt" | "browser";
-export type PrinterBrand = "epson" | "star" | "other";
+export type PrinterConnection =
+  | "epson_sdp"
+  | "star_cloudprnt"
+  | "star_passprnt"
+  | "epson_tmassistant"
+  | "sii_agent"
+  | "rawbt"
+  | "browser";
+export type PrinterBrand = "epson" | "star" | "seiko" | "other";
+
+/** Cloud connections: the printer polls our server, gets a secret URL and print jobs. */
+export function isCloudConnection(c: PrinterConnection | undefined): boolean {
+  return c === "epson_sdp" || c === "star_cloudprnt";
+}
 
 export interface PrinterModel {
   code: string;
   brand: PrinterBrand;
   name: string;
   connection: PrinterConnection;
-  /** Paper widths the model takes (mm). Empty = any width (browser printing: 58, 80 or custom). */
+  /** Paper widths the model takes (mm). Empty = any width (58, 80 or custom). */
   paperMm: readonly number[];
 }
 
@@ -1379,6 +1398,61 @@ export const PRINTER_MODELS: readonly PrinterModel[] = [
     name: "TSP650II (CloudPRNT interface)",
     connection: "star_cloudprnt",
     paperMm: [80],
+  },
+  // Bluetooth (or LAN/USB) from the tablet, through the maker's print app.
+  ...(
+    [
+      ["epson_tm_m30iii_app", "TM-m30III", [80, 58]],
+      ["epson_tm_m30ii_app", "TM-m30II", [80, 58]],
+      ["epson_tm_m50ii_app", "TM-m50II", [80, 58]],
+      ["epson_tm_t88vii_app", "TM-T88VII", [80, 58]],
+      ["epson_tm_t20iii_app", "TM-T20III", [80, 58]],
+      ["epson_tm_p20ii_app", "TM-P20II", [58]],
+      ["epson_tm_p80ii_app", "TM-P80II", [80]],
+    ] as const
+  ).map(([code, name, paperMm]): PrinterModel => ({
+    code,
+    brand: "epson",
+    name,
+    connection: "epson_tmassistant",
+    paperMm,
+  })),
+  ...(
+    [
+      ["star_mc_print3_app", "mC-Print3", [80, 58]],
+      ["star_mc_print2_app", "mC-Print2", [58]],
+      ["star_tsp100iv_app", "TSP100IV", [80, 58]],
+      ["star_sm_s230i_app", "SM-S230i", [58]],
+      ["star_sm_l200_app", "SM-L200", [58]],
+      ["star_sm_l300_app", "SM-L300", [80, 58]],
+    ] as const
+  ).map(([code, name, paperMm]): PrinterModel => ({
+    code,
+    brand: "star",
+    name,
+    connection: "star_passprnt",
+    paperMm,
+  })),
+  ...(
+    [
+      ["sii_rp_f10", "RP-F10", [80, 58]],
+      ["sii_rp_e10", "RP-E10 / RP-E11", [80, 58]],
+      ["sii_mp_b20", "MP-B20", [58]],
+      ["sii_mp_b30", "MP-B30", [80, 58]],
+    ] as const
+  ).map(([code, name, paperMm]): PrinterModel => ({
+    code,
+    brand: "seiko",
+    name,
+    connection: "sii_agent",
+    paperMm,
+  })),
+  {
+    code: "other_rawbt",
+    brand: "other",
+    name: "Bluetooth receipt printer (Android, RawBT)",
+    connection: "rawbt",
+    paperMm: [80, 58],
   },
   {
     code: "other_browser",

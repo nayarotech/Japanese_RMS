@@ -1,7 +1,7 @@
 /** Sends a rendered page to a cloud printer and follows it until the printer reports back (or gives up waiting). */
 import type { PrintJobDto } from "@restaurant-platform/contracts";
 import { staffApi } from "../../lib/api";
-import type { RenderedJob } from "./render";
+import { type RenderedJob, toBase64 } from "./render";
 
 export type CloudPrintOutcome = "printed" | "failed" | "waiting";
 
@@ -13,7 +13,9 @@ export async function sendToCloudPrinter(
   const created = await staffApi.send<PrintJobDto>("POST", `/printers/${printerId}/jobs`, {
     kind: opts.kind,
     receiptId: opts.receiptId ?? null,
-    ...job,
+    widthDots: job.widthDots,
+    heightDots: job.heightDots,
+    rasterDeflateBase64: toBase64(job.deflated),
   });
   opts.onQueued?.();
   // Printers poll every few seconds: follow the job for up to ~25 s.

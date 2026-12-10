@@ -1,32 +1,62 @@
 "use client";
 /**
- * Settings → Printers: the branch's receipt printers, chosen by MODEL. The model decides how the printer is reached
- * (Epson Server Direct Print / Star CloudPRNT, where the printer collects jobs from our server, or the device's
- * print dialog for other models), which paper widths it takes and which setup steps are shown.
+ * Settings → Printers: the branch's receipt printers, chosen as in AirREGI by maker → connection → MODEL. The model
+ * decides how the printer is reached (LAN: Epson Server Direct Print / Star CloudPRNT, where the printer collects jobs
+ * from our server; Bluetooth: the maker's print app on the tablet the printer is paired with; or the device's print
+ * dialog), which paper widths it takes and which setup steps are shown.
  */
 import {
   PRINTER_MODELS,
   type PrinterBrand,
+  type PrinterConnection,
   type PrinterDto,
   type PrinterModel,
   type PrintersResponse,
+  isCloudConnection,
 } from "@restaurant-platform/contracts";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 import { Banner, Button, ConfirmButton, Dialog } from "../../components/ui";
 import { ApiError, errorKey, staffApi } from "../../lib/api";
 import { sendToCloudPrinter } from "../receipt/cloud";
+import {
+  type DeviceConnection,
+  deviceLink,
+  isDeviceConnection,
+  openDeviceLink,
+  readDeviceResult,
+} from "../receipt/device";
 import { renderTestPage } from "../receipt/render";
 import { INPUT, Section } from "./common";
 
-const BRANDS: PrinterBrand[] = ["epson", "star", "other"];
+const BRANDS: PrinterBrand[] = ["epson", "star", "seiko", "other"];
+
+/** The maker apps a device connection prints through (free; App Store / Google Play). */
+const APPS: Record<DeviceConnection, { ios: string | null; android: string }> = {
+  star_passprnt: {
+    ios: "https://apps.apple.com/app/id979827520",
+    android: "https://play.google.com/store/search?q=Star%20PassPRNT&c=apps",
+  },
+  epson_tmassistant: {
+    ios: "https://apps.apple.com/app/id1324935555",
+    android: "https://play.google.com/store/apps/details?id=com.epson.tmassistant",
+  },
+  sii_agent: {
+    ios: "https://apps.apple.com/app/id1502527506",
+    android: "https://play.google.com/store/apps/details?id=com.seikoinstruments.siiurlprintagent",
+  },
+  rawbt: {
+    ios: null,
+    android: "https://play.google.com/store/apps/details?id=ru.a402d.rawbtprinter",
+  },
+};
 export const modelOf = (code: string): PrinterModel | undefined =>
   PRINTER_MODELS.find((m) => m.code === code);
 
 /** The URL a cloud printer polls (entered once in the printer's own setup page). */
 export function printerUrl(p: PrinterDto): string | null {
   const m = modelOf(p.model);
-  if (!m || m.connection === "browser" || !p.deviceToken) return null;
+  if (!m || !isCloudConnection(m.connection) || !p.deviceToken) return null;
   const kind = m.connection === "epson_sdp" ? "epson" : "star";
   return `${window.location.origin}/api/v1/cloudprint/${kind}/${p.deviceToken}`;
 }
@@ -41,6 +71,18 @@ export function PrintersSection({ canManage }: { canManage: boolean }) {
     null,
   );
   const [testing, setTesting] = useState<string | null>(null);
+
+  useEffect(() => {
+    // Back from a maker's app after a test print.
+    const back = readDeviceResult();
+    if (back)
+      setNotice(
+        back.ok
+          ? { tone: "ok", text: t("testPrinted") }
+          : { tone: "error", text: t("testFailed", { reason: back.message ?? "" }) },
+      );
+    // Once on load.
+  }, []);
 
   const load = useCallback(async () => {
     try {
@@ -57,6 +99,17 @@ export function PrintersSection({ canManage }: { canManage: boolean }) {
   }, [load]);
 
   async function test(p: PrinterDto) {
+    const conn = modelOf(p.model)?.connection;
+    if (isDeviceConnection(conn)) {
+      try {
+        const job = await renderTestPage((k, v) => tc(k, v), p.name, p.paperMm);
+        setNotice({ tone: "info", text: t(`opening.${conn}`) });
+        openDeviceLink(deviceLink(conn, job, p.paperMm));
+      } catch {
+        setNotice({ tone: "error", text: t("renderFailed") });
+      }
+      return;
+    }
     setTesting(p.id);
     setNotice({ tone: "info", text: t("testSending") });
     try {
@@ -100,7 +153,8 @@ export function PrintersSection({ canManage }: { canManage: boolean }) {
         <ul className="space-y-2">
           {printers.map((p) => {
             const m = modelOf(p.model);
-            const cloud = m?.connection !== "browser";
+            const cloud = isCloudConnection(m?.connection);
+            const viaApp = isDeviceConnection(m?.connection);
             return (
               <li
                 key={p.id}
@@ -121,22 +175,24 @@ export function PrintersSection({ canManage }: { canManage: boolean }) {
                   </p>
                   <p className="text-[12px] text-muted">
                     {m ? `${t(`brands.${m.brand}`)} ${m.name}` : p.model} · {p.paperMm}mm ·{" "}
-                    {!cloud
-                      ? t("viaDialog")
-                      : p.online
-                        ? t("online")
-                        : p.lastSeenAt
-                          ? t("offlineSince", { time: new Date(p.lastSeenAt).toLocaleString() })
-                          : t("neverConnected")}
+                    {viaApp
+                      ? t(`apps.${m.connection}`)
+                      : !cloud
+                        ? t("viaDialog")
+                        : p.online
+                          ? t("online")
+                          : p.lastSeenAt
+                            ? t("offlineSince", { time: new Date(p.lastSeenAt).toLocaleString() })
+                            : t("neverConnected")}
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
-                  {cloud && canManage && (
+                  {((cloud && canManage) || viaApp) && (
                     <Button className="h-9 px-3 text-[13px]" onClick={() => setSetup(p.id)}>
                       {t("setup")}
                     </Button>
                   )}
-                  {cloud && (
+                  {(cloud || viaApp) && (
                     <Button
                       className="h-9 px-3 text-[13px]"
                       disabled={testing !== null}
@@ -175,10 +231,10 @@ export function PrintersSection({ canManage }: { canManage: boolean }) {
         <PrinterDialog
           printer={editing === "new" ? null : editing}
           onClose={() => setEditing(null)}
-          onSaved={async (id, isNewCloud) => {
+          onSaved={async (id, showSetup) => {
             setEditing(null);
             await load();
-            if (isNewCloud) setSetup(id);
+            if (showSetup) setSetup(id);
           }}
         />
       )}
@@ -196,7 +252,7 @@ function PrinterDialog({
 }: {
   printer: PrinterDto | null;
   onClose: () => void;
-  onSaved: (id: string, isNewCloud: boolean) => Promise<void>;
+  onSaved: (id: string, showSetup: boolean) => Promise<void>;
 }) {
   const t = useTranslations("printers");
   const tc = useTranslations();
@@ -212,7 +268,10 @@ function PrinterDialog({
   const [error, setError] = useState<string | null>(null);
 
   const m = modelOf(model);
-  const models = PRINTER_MODELS.filter((x) => x.brand === brand);
+  const brandModels = PRINTER_MODELS.filter((x) => x.brand === brand);
+  const connections = [...new Set(brandModels.map((x) => x.connection))];
+  const conn: PrinterConnection | undefined = m?.connection;
+  const models = brandModels.filter((x) => x.connection === conn);
   const paperMm = Number(paper);
   const paperOk = m
     ? m.paperMm.length > 0
@@ -277,11 +336,28 @@ function PrinterDialog({
           </select>
         </label>
         <label className="block text-[14px] font-medium">
+          {t("connectionLabel")}
+          <select
+            value={conn ?? ""}
+            onChange={(e) => {
+              const first = brandModels.find((x) => x.connection === e.target.value);
+              if (first) pickModel(first.code);
+            }}
+            className={INPUT}
+          >
+            {connections.map((c) => (
+              <option key={c} value={c}>
+                {t(`connectionKind.${c}`)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block text-[14px] font-medium">
           {t("model")}
           <select value={model} onChange={(e) => pickModel(e.target.value)} className={INPUT}>
             {models.map((x) => (
               <option key={x.code} value={x.code}>
-                {x.brand === "other" ? t("otherModel") : x.name}
+                {x.brand === "other" ? t(`otherModels.${x.connection}`) : x.name}
               </option>
             ))}
           </select>
@@ -368,6 +444,7 @@ function SetupDialog({
   const m = modelOf(printer.model);
   const url = printerUrl(printer);
   const [copied, setCopied] = useState(false);
+  const app = m && isDeviceConnection(m.connection) ? m.connection : null;
   const [error, setError] = useState<string | null>(null);
   const steps = m?.connection === "epson_sdp" ? "epson" : "star";
 
@@ -385,6 +462,48 @@ function SetupDialog({
       setError(tc(errorKey(err)));
     }
   }
+
+  if (app)
+    return (
+      <Dialog title={t("setupTitle", { name: printer.name })} onClose={onClose} wide>
+        <div className="space-y-4 text-[14px]">
+          <p className="text-ink-2">
+            {t("appIntro", { model: m?.name ?? printer.model, app: t(`apps.${app}`) })}
+          </p>
+          <ol className="list-decimal space-y-1.5 pl-5 text-ink-2">
+            {[1, 2, 3, 4].map((n) => (
+              <li key={n}>{t(`appSteps.${app}.${String(n)}`)}</li>
+            ))}
+          </ol>
+          <div className="flex flex-wrap gap-2">
+            {APPS[app].ios && (
+              <a
+                href={APPS[app].ios}
+                target="_blank"
+                rel="noreferrer"
+                className="flex h-11 items-center rounded-[12px] border border-line px-4 font-semibold"
+              >
+                {t("appStore")}
+              </a>
+            )}
+            <a
+              href={APPS[app].android}
+              target="_blank"
+              rel="noreferrer"
+              className="flex h-11 items-center rounded-[12px] border border-line px-4 font-semibold"
+            >
+              {t("googlePlay")}
+            </a>
+          </div>
+          <p className="rounded-[10px] bg-chip px-3 py-2 text-[13px]">{t(`appNote.${app}`)}</p>
+          <div className="flex justify-end">
+            <Button variant="dark" className="h-11 px-6" onClick={onClose}>
+              {tc("common.close")}
+            </Button>
+          </div>
+        </div>
+      </Dialog>
+    );
 
   return (
     <Dialog title={t("setupTitle", { name: printer.name })} onClose={onClose} wide>

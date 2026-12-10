@@ -1,5 +1,5 @@
 /**
- * Renders a receipt into the 1-bit raster a cloud printer prints: drawn on a canvas at the printer's dot width with the
+ * Renders a receipt into the 1-bit raster every printer route prints (cloud, maker apps, ESC/POS): drawn on a canvas at the printer's dot width with the
  * device's own Japanese fonts, then thresholded and packed (MSB first, 1 = black) and deflated for upload. Printing an
  * image means every printer brand shows the receipt exactly as laid out here, without printer fonts or code pages.
  */
@@ -204,11 +204,15 @@ function pack(canvas: HTMLCanvasElement): Uint8Array {
   return out;
 }
 
-async function deflateBase64(bytes: Uint8Array): Promise<string> {
+/** zlib (RFC 1950) deflate, as both the server's inflate and PDF FlateDecode expect. */
+async function deflate(bytes: Uint8Array): Promise<Uint8Array> {
   const stream = new Blob([bytes as BlobPart])
     .stream()
     .pipeThrough(new CompressionStream("deflate"));
-  const buf = new Uint8Array(await new Response(stream).arrayBuffer());
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+export function toBase64(buf: Uint8Array): string {
   let bin = "";
   for (let i = 0; i < buf.length; i += 0x8000)
     bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
@@ -218,7 +222,10 @@ async function deflateBase64(bytes: Uint8Array): Promise<string> {
 export interface RenderedJob {
   widthDots: number;
   heightDots: number;
-  rasterDeflateBase64: string;
+  /** Packed 1-bit rows, MSB first, 1 = black. */
+  raster: Uint8Array;
+  /** The same rows, zlib-deflated. */
+  deflated: Uint8Array;
 }
 
 async function render(blocks: (base: number) => Block[], paperMm: number): Promise<RenderedJob> {
@@ -226,11 +233,8 @@ async function render(blocks: (base: number) => Block[], paperMm: number): Promi
   const base = width >= 500 ? 24 : 20;
   await document.fonts.ready;
   const canvas = draw(blocks(base), width);
-  return {
-    widthDots: width,
-    heightDots: canvas.height,
-    rasterDeflateBase64: await deflateBase64(pack(canvas)),
-  };
+  const raster = pack(canvas);
+  return { widthDots: width, heightDots: canvas.height, raster, deflated: await deflate(raster) };
 }
 
 export function renderReceipt(receipt: ReceiptDto, t: T, locale: string, paperMm: number) {
