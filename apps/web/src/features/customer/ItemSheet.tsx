@@ -1,20 +1,19 @@
 "use client";
 /**
  * Dish detail (bottom sheet): full-bleed photo, name, price, tags and allergens, description, the option groups
- * (radio for single choice, checkboxes for multiple, min/max/required enforced), quantity, the special request for
- * THIS line and a live total. "Add" stays disabled until every required group has a choice. Prices are previews:
+ * (radio for single choice, checkboxes for multiple, min/max/required enforced), quantity and a live total. "Add" stays disabled until every required group has a choice. Prices are previews:
  * the server re-validates and re-prices the order.
  */
 import { useLocale, useTranslations } from "next-intl";
-import { useId, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { MenuItemImage } from "../../components/MenuItemImage";
 import { formatYen, pickName } from "../../lib/format";
-import { NOTE_MAX, QTY_MAX, noteLength } from "./cart";
+import { QTY_MAX } from "./cart";
 import { Sheet } from "./Sheet";
 import { type OptionGroup, checkSelection, defaultSelection, toggleOption } from "./options";
 import { AllergenList, TagBadges } from "./tags";
 import type { CustomerMenuItem } from "./types";
-import { Icon, QuantityStepper, StatusPill, primaryButton } from "./ui";
+import { QuantityStepper, StatusPill, primaryButton } from "./ui";
 
 export function pickDescription(
   d: { ja: string | null; en: string | null },
@@ -47,18 +46,16 @@ export function ItemSheet({
   const tc = useTranslations("common");
   const locale = useLocale();
   const [quantity, setQuantity] = useState(initial?.quantity ?? 1);
-  const [note, setNote] = useState(initial?.note ?? "");
+  // No special-request box (the client asked for it to go); an edited cart line keeps any note it already has.
+  const note = initial?.note ?? "";
   const [selection, setSelection] = useState<string[]>(
     () => initial?.optionIds ?? defaultSelection(item),
   );
   const [tried, setTried] = useState(false);
   const check = useMemo(() => checkSelection(item, selection), [item, selection]);
-  const noteId = useId();
-  const counterId = useId();
   const name = pickName(item.name, locale);
   const description = pickDescription(item.description, locale);
   const orderable = canOrder && item.isAvailable;
-  const length = noteLength(note);
 
   return (
     <Sheet
@@ -167,31 +164,6 @@ export function ItemSheet({
                 onToggle={(id) => setSelection((cur) => toggleOption(g, cur, id))}
               />
             ))}
-          </div>
-        )}
-
-        {orderable && (
-          <div className="mt-6 border-t border-line-soft pt-5">
-            <label htmlFor={noteId} className="flex items-center gap-2">
-              <Icon.Note className="size-[18px] text-muted" />
-              <span className="flex-1 text-[15px] font-bold">{t("requestLabel")}</span>
-              <span
-                id={counterId}
-                className={`text-[12px] tabular-nums ${length >= NOTE_MAX ? "font-bold text-brand-dark" : "text-muted"}`}
-              >
-                {length}/{NOTE_MAX}
-              </span>
-            </label>
-            <textarea
-              id={noteId}
-              rows={2}
-              value={note}
-              aria-describedby={counterId}
-              onChange={(e) => setNote(Array.from(e.target.value).slice(0, NOTE_MAX).join(""))}
-              placeholder={t("requestPlaceholder")}
-              className="mt-2.5 w-full resize-none rounded-[12px] border border-line bg-panel px-3.5 py-3 text-[15px] leading-relaxed transition-colors placeholder:text-placeholder focus:border-ink focus:bg-white"
-            />
-            <p className="mt-1.5 text-[12px] leading-relaxed text-muted">{t("requestHint")}</p>
           </div>
         )}
       </div>
