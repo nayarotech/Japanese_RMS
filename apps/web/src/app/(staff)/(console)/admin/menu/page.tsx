@@ -436,6 +436,22 @@ export default function AdminMenuPage() {
                             >
                               {t("adminMenu.edit")}
                             </Button>
+                            <ConfirmButton
+                              className="h-9 px-3 text-[13px] text-brand"
+                              label={t("adminMenu.deleteItem")}
+                              message={t("adminMenu.deleteItemConfirm", {
+                                name: pickName(i.name, locale),
+                              })}
+                              confirmLabel={t("adminMenu.deleteItem")}
+                              cancelLabel={t("common.cancel")}
+                              onConfirm={() =>
+                                void run(() =>
+                                  staffApi.send("DELETE", `/menu/items/${i.id}`, {
+                                    version: i.version,
+                                  }),
+                                )
+                              }
+                            />
                           </li>
                         ))}
                       </ul>
@@ -681,20 +697,6 @@ function ItemDialog({
   const [groupIds, setGroupIds] = useState<string[]>(item?.optionGroups.map((g) => g.id) ?? []);
   const toggle = <T,>(list: T[], value: T, on: boolean) =>
     on ? [...list, value] : list.filter((x) => x !== value);
-
-  async function remove() {
-    if (!item) return;
-    setSaving(true);
-    setError(null);
-    try {
-      await staffApi.send("DELETE", `/menu/items/${item.id}`, { version: item.version });
-    } catch (err) {
-      setError(t(errorKey(err)));
-      setSaving(false);
-      return;
-    }
-    await onSaved(item.id, false);
-  }
 
   async function save(e: FormSubmitEvent) {
     e.preventDefault();
@@ -942,17 +944,7 @@ function ItemDialog({
           </fieldset>
         )}
         {error && <Banner>{error}</Banner>}
-        <div className={`grid gap-2 pt-1 ${item ? "grid-cols-3" : "grid-cols-2"}`}>
-          {item && (
-            <ConfirmButton
-              className="h-12 text-brand"
-              label={t("adminMenu.deleteItem")}
-              message={t("adminMenu.deleteItemConfirm", { name: pickName(item.name, locale) })}
-              confirmLabel={t("adminMenu.deleteItem")}
-              cancelLabel={t("common.cancel")}
-              onConfirm={() => void remove()}
-            />
-          )}
+        <div className="grid grid-cols-2 gap-2 pt-1">
           <Button className="h-12" onClick={onClose} disabled={saving}>
             {t("common.cancel")}
           </Button>
