@@ -1,16 +1,20 @@
 "use client";
 /**
- * Printable receipt from the immutable receipt snapshot. The paper width (58 mm, 80 mm or custom) is chosen per
- * device and remembered; Print sends exactly one receipt-sized page to the printer picked in the print dialog.
- * `?print=1` (from checkout) opens the print dialog as soon as the receipt has loaded.
+ * Receipt from the immutable receipt snapshot, printed on a printer chosen INSIDE the app:
+ * - a cloud printer from Settings → Printers (Epson / Star): the receipt is rendered to an image and queued; the
+ *   printer collects it, so no print dialog appears and any device can print;
+ * - a printer set up as "other model", or "this device's print dialog": the browser prints one receipt-sized page at
+ *   the printer's paper width (58 mm, 80 mm or custom, remembered per device).
+ * `?print=1` (from checkout) prints on the branch's default printer as soon as the receipt has loaded.
  */
-import type { ReceiptDto } from "@restaurant-platform/contracts";
+import type { PrinterDto, PrintersResponse, ReceiptDto } from "@restaurant-platform/contracts";
 import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Banner, Button, Spinner } from "../../../../components/ui";
 import { errorKey, staffApi } from "../../../../lib/api";
+import { sendToCloudPrinter } from "../../../../features/receipt/cloud";
 import {
   CUSTOM_MAX_MM,
   CUSTOM_MIN_MM,
@@ -24,7 +28,11 @@ import {
   receiptFontPx,
   savePrinterSettings,
 } from "../../../../features/receipt/printer";
+import { renderReceipt } from "../../../../features/receipt/render";
+import { modelOf } from "../../../../features/settings/PrintersSection";
 import { formatDateTime, formatYen, pickSnapshotName, ratePercent } from "../../../../lib/format";
+
+const DEVICE = "device";
 
 export default function ReceiptPage() {
   const { id } = useParams<{ id: string }>();
@@ -32,32 +40,84 @@ export default function ReceiptPage() {
   const locale = useLocale();
   const [receipt, setReceipt] = useState<ReceiptDto | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [printer, setPrinter] = useState<PrinterSettings | null>(null);
+  const [device, setDevice] = useState<PrinterSettings | null>(null);
+  const [printers, setPrinters] = useState<PrinterDto[] | null>(null);
+  const [target, setTarget] = useState<string>(DEVICE);
+  const [status, setStatus] = useState<{ tone: "ok" | "info" | "error"; text: string } | null>(
+    null,
+  );
+  const [busy, setBusy] = useState(false);
   const sheet = useRef<HTMLElement>(null);
   const [autoPrint, setAutoPrint] = useState(false);
   const printed = useRef(false);
   useEffect(() => {
-    setPrinter(loadPrinterSettings());
+    setDevice(loadPrinterSettings());
     setAutoPrint(new URLSearchParams(window.location.search).get("print") === "1");
+    staffApi
+      .get<PrintersResponse>("/printers")
+      .then((r) => {
+        setPrinters(r.printers);
+        const def = r.printers.find((p) => p.isDefault);
+        if (def) setTarget(def.id);
+      })
+      .catch(() => setPrinters([]));
   }, []);
-  const updatePrinter = (next: PrinterSettings) => {
-    setPrinter(next);
+  const updateDevice = (next: PrinterSettings) => {
+    setDevice(next);
     savePrinterSettings(next);
   };
-  const paperMm = printer ? paperWidthMm(printer) : 80;
+  const chosen = printers?.find((p) => p.id === target) ?? null;
+  const cloud = chosen !== null && modelOf(chosen.model)?.connection !== "browser";
+  const paperMm = chosen ? chosen.paperMm : device ? paperWidthMm(device) : 80;
   const printableMm = printableWidthMm(paperMm);
-  const print = () => {
-    if (sheet.current) printReceiptElement(sheet.current, paperMm);
-  };
+
+  async function print() {
+    if (!receipt) return;
+    if (!chosen || !cloud) {
+      if (sheet.current) printReceiptElement(sheet.current, paperMm);
+      return;
+    }
+    setBusy(true);
+    setStatus({ tone: "info", text: t("printers.printing", { name: chosen.name }) });
+    try {
+      const job = await renderReceipt(receipt, (k, v) => t(k, v), locale, chosen.paperMm);
+      const r = await sendToCloudPrinter(chosen.id, job, {
+        kind: "receipt",
+        receiptId: receipt.id,
+      });
+      setStatus(
+        r.outcome === "printed"
+          ? { tone: "ok", text: t("printers.printed", { name: chosen.name }) }
+          : r.outcome === "failed"
+            ? {
+                tone: "error",
+                text: t("printers.printFailed", { name: chosen.name, reason: r.error ?? "" }),
+              }
+            : { tone: "info", text: t("printers.printWaiting", { name: chosen.name }) },
+      );
+    } catch (err) {
+      setStatus({
+        tone: "error",
+        text:
+          err instanceof Error && !("status" in err)
+            ? t("printers.renderFailed")
+            : t(errorKey(err)),
+      });
+    } finally {
+      setBusy(false);
+    }
+  }
+
   useEffect(() => {
-    if (!autoPrint || !receipt || !printer || printed.current) return;
+    if (!autoPrint || !receipt || !device || printers === null || printed.current) return;
     // Print once, when everything has loaded; wait for the receipt to lay out at the chosen width first.
     const timer = setTimeout(() => {
       printed.current = true;
-      print();
+      void print();
     }, 300);
     return () => clearTimeout(timer);
-  }, [autoPrint, receipt, printer]);
+    // `print` reads the latest state; re-running on its identity would print twice.
+  }, [autoPrint, receipt, device, printers]);
   useEffect(() => {
     staffApi
       .get<ReceiptDto>(`/receipts/${id}`)
@@ -77,47 +137,77 @@ export default function ReceiptPage() {
   return (
     <main className="flex min-h-full flex-col items-center gap-4 p-6">
       <div className="no-print flex w-full max-w-[520px] flex-col gap-3 rounded-[14px] border border-line bg-white p-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[14px] font-semibold">{t("receipt.paper")}</span>
-          <div role="radiogroup" aria-label={t("receipt.paper")} className="flex gap-1.5">
-            {(["58", "80", "custom"] as PaperPreset[]).map((p) => (
-              <button
-                key={p}
-                type="button"
-                role="radio"
-                aria-checked={printer?.paper === p}
-                onClick={() => printer && updatePrinter({ ...printer, paper: p })}
-                className={`h-10 rounded-full border px-4 text-[14px] font-semibold ${printer?.paper === p ? "border-ink bg-ink text-white" : "border-line text-ink-2"}`}
-              >
-                {p === "custom" ? t("receipt.paperCustom") : `${p}mm`}
-              </button>
-            ))}
+        <label className="flex flex-wrap items-center gap-2 text-[14px] font-semibold">
+          {t("printers.picker")}
+          <select
+            value={target}
+            onChange={(e) => {
+              setTarget(e.target.value);
+              setStatus(null);
+            }}
+            className="h-11 min-w-0 flex-1 rounded-[10px] border border-line bg-white px-3 font-normal"
+          >
+            {(printers ?? []).map((p) => {
+              const m = modelOf(p.model);
+              const isCloud = m?.connection !== "browser";
+              return (
+                <option key={p.id} value={p.id}>
+                  {p.name} ({m?.name ?? p.model}, {p.paperMm}mm)
+                  {isCloud
+                    ? ` · ${p.online ? t("printers.online") : t("printers.neverConnected")}`
+                    : ""}
+                </option>
+              );
+            })}
+            <option value={DEVICE}>{t("printers.pickerDevice")}</option>
+          </select>
+        </label>
+        {target === DEVICE && device && (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[14px] font-semibold">{t("receipt.paper")}</span>
+            <div role="radiogroup" aria-label={t("receipt.paper")} className="flex gap-1.5">
+              {(["58", "80", "custom"] as PaperPreset[]).map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  role="radio"
+                  aria-checked={device.paper === p}
+                  onClick={() => updateDevice({ ...device, paper: p })}
+                  className={`h-10 rounded-full border px-4 text-[14px] font-semibold ${device.paper === p ? "border-ink bg-ink text-white" : "border-line text-ink-2"}`}
+                >
+                  {p === "custom" ? t("receipt.paperCustom") : `${p}mm`}
+                </button>
+              ))}
+            </div>
+            {device.paper === "custom" && (
+              <label className="flex items-center gap-1.5 text-[14px]">
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={CUSTOM_MIN_MM}
+                  max={CUSTOM_MAX_MM}
+                  defaultValue={device.customMm}
+                  aria-label={t("receipt.customMm")}
+                  onBlur={(e) =>
+                    updateDevice({ ...device, customMm: clampMm(Number(e.target.value)) })
+                  }
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter")
+                      updateDevice({ ...device, customMm: clampMm(Number(e.currentTarget.value)) });
+                  }}
+                  className="h-10 w-20 rounded-[10px] border border-line px-2 text-right"
+                />
+                mm
+              </label>
+            )}
           </div>
-          {printer?.paper === "custom" && (
-            <label className="flex items-center gap-1.5 text-[14px]">
-              <input
-                type="number"
-                inputMode="numeric"
-                min={CUSTOM_MIN_MM}
-                max={CUSTOM_MAX_MM}
-                defaultValue={printer.customMm}
-                aria-label={t("receipt.customMm")}
-                onBlur={(e) =>
-                  updatePrinter({ ...printer, customMm: clampMm(Number(e.target.value)) })
-                }
-                onKeyDown={(e) => {
-                  if (e.key === "Enter")
-                    updatePrinter({ ...printer, customMm: clampMm(Number(e.currentTarget.value)) });
-                }}
-                className="h-10 w-20 rounded-[10px] border border-line px-2 text-right"
-              />
-              mm
-            </label>
-          )}
-        </div>
-        <p className="text-[12px] text-muted">
-          {t("receipt.printHint", { paper: paperMm, printable: printableMm })}
-        </p>
+        )}
+        {!cloud && (
+          <p className="text-[12px] text-muted">
+            {t("receipt.printHint", { paper: paperMm, printable: printableMm })}
+          </p>
+        )}
+        {status && <Banner tone={status.tone}>{status.text}</Banner>}
         <div className="flex gap-2">
           <Link
             href="/tables"
@@ -125,7 +215,12 @@ export default function ReceiptPage() {
           >
             {t("checkout.backToTables")}
           </Link>
-          <Button variant="dark" className="h-11 flex-1 px-5" onClick={print}>
+          <Button
+            variant="dark"
+            className="h-11 flex-1 px-5"
+            disabled={busy}
+            onClick={() => void print()}
+          >
             {t("receipt.print")}
           </Button>
         </div>

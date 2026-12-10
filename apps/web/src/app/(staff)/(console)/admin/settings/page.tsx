@@ -19,11 +19,21 @@ import {
   RestaurantSection,
 } from "../../../../../features/settings/InfoSections";
 import { DemoDataSection } from "../../../../../features/settings/DemoDataSection";
+import { PrintersSection } from "../../../../../features/settings/PrintersSection";
 import { TaxSection } from "../../../../../features/settings/TaxSection";
 import { useStaff } from "../../../../../features/staff/StaffProvider";
 import { errorKey, staffApi } from "../../../../../lib/api";
 
-const SECTIONS = ["restaurant", "branch", "hours", "tax", "receipt", "other", "demo"] as const;
+const SECTIONS = [
+  "restaurant",
+  "branch",
+  "hours",
+  "tax",
+  "receipt",
+  "printers",
+  "other",
+  "demo",
+] as const;
 
 export default function SettingsPage() {
   const t = useTranslations();
@@ -109,6 +119,7 @@ export default function SettingsPage() {
               <HoursSection s={s} reload={reload} onDirty={onDirty} />
               <TaxSection s={s} reload={reload} />
               <ReceiptSection s={s} reload={reload} onDirty={onDirty} />
+              <PrintersSection canManage={s.permissions.canManage} />
               <OtherSection
                 s={s}
                 reload={reload}

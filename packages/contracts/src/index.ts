@@ -1287,3 +1287,142 @@ export interface DailySalesViewDto {
   recentDays: { businessDate: string; status: "open" | "closed"; closeCount: number }[];
   permissions: { canClose: boolean; canReopen: boolean };
 }
+
+// ---------------------------------------------------------------- receipt printers
+
+/**
+ * How a printer model is reached:
+ * - `epson_sdp`: Epson "Server Direct Print": the printer polls our server over HTTPS for jobs.
+ * - `star_cloudprnt`: Star "CloudPRNT": the same idea, Star's protocol.
+ * - `browser`: no cloud printing: the device prints through its own print dialog / driver.
+ */
+export type PrinterConnection = "epson_sdp" | "star_cloudprnt" | "browser";
+export type PrinterBrand = "epson" | "star" | "other";
+
+export interface PrinterModel {
+  code: string;
+  brand: PrinterBrand;
+  name: string;
+  connection: PrinterConnection;
+  /** Paper widths the model takes (mm). Empty = any width (browser printing: 58, 80 or custom). */
+  paperMm: readonly number[];
+}
+
+/** Supported printer models. Restaurants choose theirs in Settings → Printers; settings follow the model. */
+export const PRINTER_MODELS: readonly PrinterModel[] = [
+  {
+    code: "epson_tm_m30iii",
+    brand: "epson",
+    name: "TM-m30III",
+    connection: "epson_sdp",
+    paperMm: [80, 58],
+  },
+  {
+    code: "epson_tm_m30ii",
+    brand: "epson",
+    name: "TM-m30II",
+    connection: "epson_sdp",
+    paperMm: [80, 58],
+  },
+  {
+    code: "epson_tm_m50ii",
+    brand: "epson",
+    name: "TM-m50II",
+    connection: "epson_sdp",
+    paperMm: [80, 58],
+  },
+  {
+    code: "epson_tm_m50",
+    brand: "epson",
+    name: "TM-m50",
+    connection: "epson_sdp",
+    paperMm: [80, 58],
+  },
+  {
+    code: "epson_tm_t88vii",
+    brand: "epson",
+    name: "TM-T88VII",
+    connection: "epson_sdp",
+    paperMm: [80, 58],
+  },
+  {
+    code: "epson_tm_t88vi",
+    brand: "epson",
+    name: "TM-T88VI",
+    connection: "epson_sdp",
+    paperMm: [80, 58],
+  },
+  {
+    code: "star_mc_print3",
+    brand: "star",
+    name: "mC-Print3",
+    connection: "star_cloudprnt",
+    paperMm: [80, 58],
+  },
+  {
+    code: "star_mc_print2",
+    brand: "star",
+    name: "mC-Print2",
+    connection: "star_cloudprnt",
+    paperMm: [58],
+  },
+  {
+    code: "star_tsp100iv",
+    brand: "star",
+    name: "TSP100IV (TSP143IV)",
+    connection: "star_cloudprnt",
+    paperMm: [80, 58],
+  },
+  {
+    code: "star_tsp650ii",
+    brand: "star",
+    name: "TSP650II (CloudPRNT interface)",
+    connection: "star_cloudprnt",
+    paperMm: [80],
+  },
+  {
+    code: "other_browser",
+    brand: "other",
+    name: "Other printer (print dialog)",
+    connection: "browser",
+    paperMm: [],
+  },
+];
+
+export interface PrinterDto {
+  id: string;
+  name: string;
+  model: string;
+  paperMm: number;
+  isDefault: boolean;
+  /** Last time the printer contacted the server (cloud models only). */
+  lastSeenAt: string | null;
+  /** Cloud models: contacted the server within the last minute. */
+  online: boolean;
+  version: number;
+  /** Secret path segment of the URL the printer polls (managers only; null for others and browser models). */
+  deviceToken: string | null;
+}
+export interface PrintersResponse {
+  printers: PrinterDto[];
+}
+export interface PrinterInputDto {
+  name: string;
+  model: string;
+  paperMm: number;
+  isDefault?: boolean;
+}
+export type PrintJobStatus = "queued" | "sent" | "printed" | "failed";
+export interface PrintJobDto {
+  id: string;
+  status: PrintJobStatus;
+  error: string | null;
+}
+/** A rendered receipt: 1-bit raster rows (MSB first, 1 = black), zlib-deflated, base64. */
+export interface PrintJobInputDto {
+  kind: "receipt" | "test";
+  receiptId?: string | null;
+  widthDots: number;
+  heightDots: number;
+  rasterDeflateBase64: string;
+}

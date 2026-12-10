@@ -19,6 +19,8 @@ export interface RateLimitConfig {
   guestOrderPerSession: RateLimitRule;
   /** 呼び出し (call staff) from a table: one tap per guest device per window. */
   guestStaffCallPerSession: RateLimitRule;
+  /** Cloud printers polling for jobs (every few seconds each), per printer token. */
+  printerPollPerToken: RateLimitRule;
   publicReadPerIp: RateLimitRule;
   staffMutationPerSession: RateLimitRule;
   onlineOrderPerIp: RateLimitRule;
@@ -45,6 +47,7 @@ export const DEFAULT_RATE_LIMITS: RateLimitConfig = {
   guestJoinPerIp: { points: 10, durationSeconds: 600 },
   guestOrderPerSession: { points: 10, durationSeconds: 60 },
   guestStaffCallPerSession: { points: 1, durationSeconds: 30 },
+  printerPollPerToken: { points: 240, durationSeconds: 60 },
   publicReadPerIp: { points: 300, durationSeconds: 60 },
   staffMutationPerSession: { points: 120, durationSeconds: 60 },
   // Online ordering anti-spam (public, unauthenticated). Phone keys are hashed before use.
@@ -108,6 +111,7 @@ export function createRateLimiters(
     guestJoinPerIp: make("guestJoinPerIp"),
     guestOrderPerSession: make("guestOrderPerSession"),
     guestStaffCallPerSession: make("guestStaffCallPerSession"),
+    printerPollPerToken: make("printerPollPerToken"),
     publicReadPerIp: make("publicReadPerIp"),
     staffMutationPerSession: make("staffMutationPerSession"),
     onlineOrderPerIp: make("onlineOrderPerIp"),

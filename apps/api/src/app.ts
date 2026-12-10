@@ -21,6 +21,7 @@ import { orderRoutes } from "./modules/orders/http/routes.js";
 import { paymentRoutes } from "./modules/payments/http/routes.js";
 import { platformRoutes } from "./modules/platform-admin/http/routes.js";
 import { demoDataRoutes } from "./modules/demo-data/http/routes.js";
+import { cloudPrintRoutes, printingRoutes } from "./modules/printing/http/routes.js";
 import { customerPreviewRoutes, qrOrderingRoutes } from "./modules/qr-ordering/http/routes.js";
 import { storefrontMediaRoutes, storefrontRoutes } from "./modules/storefront/http/routes.js";
 import { settingsRoutes } from "./modules/restaurants/http/settings-routes.js";
@@ -75,6 +76,8 @@ export function createApp(
   app.set("trust proxy", deps.config.TRUST_PROXY_HOPS);
   app.use(helmet());
   app.use(requestContext);
+  // Print jobs carry a compressed receipt image: a larger body limit for that one route (parsed once, here).
+  app.use("/api/v1/printers", express.json({ limit: "1mb" }));
   app.use(express.json({ limit: "64kb" }));
   app.use((req: Request, _res: Response, next: NextFunction) => {
     req.cookies = parseCookie(req.headers.cookie ?? "");
@@ -118,6 +121,8 @@ export function createApp(
   api.use(onlineOrderPublicRoutes(deps));
   api.use(storefrontMediaRoutes(deps));
   api.use(menuMediaRoutes(deps));
+  // Cloud receipt printers poll here with the secret token from their setup URL (no staff session).
+  api.use(cloudPrintRoutes(deps));
   // FORRES platform administration: own host, own cookie, own sessions (404 unless enabled and on an admin host).
   api.use("/platform", platformRoutes(deps));
   // Everything below requires an authenticated staff session (and CSRF on mutations).
@@ -137,6 +142,7 @@ export function createApp(
   // Restaurant settings (owners change, managers view): restaurant/branch info, hours, tax rates, receipt display.
   api.use(settingsRoutes(deps));
   api.use(demoDataRoutes(deps));
+  api.use(printingRoutes(deps));
   api.use(reportingRoutes(deps));
 
   app.use("/api/v1", api);

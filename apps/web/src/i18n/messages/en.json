@@ -1381,6 +1381,9 @@
       "resetDone": "Previous menu: {deleted} dishes removed, {archived} archived.",
       "openTables": "Some tables are still open. Check them out or close them before starting fresh.",
       "note": "Photos are freely licensed images from Wikimedia Commons. Edit or hide anything afterwards in Menu."
+    },
+    "printers": {
+      "title": "Printers"
     }
   },
   "places": {
@@ -1600,5 +1603,81 @@
     "calling": "{table} is calling",
     "waited": "{minutes} min ago",
     "ack": "Respond"
+  },
+  "printers": {
+    "title": "Printers",
+    "description": "Receipt printers of this branch. Choose the printer model: settings follow the model.",
+    "none": "No printers yet. Add your receipt printer to print from any device.",
+    "add": "Add printer",
+    "edit": "Edit",
+    "delete": "Delete",
+    "deleteConfirm": "Remove “{name}”? It will no longer print receipts.",
+    "brand": "Maker",
+    "model": "Model",
+    "otherModel": "Other model (print dialog)",
+    "name": "Printer name",
+    "namePlaceholder": "e.g. Register",
+    "paper": "Paper width",
+    "paperCustom": "Custom",
+    "default": "Use as this branch's default printer",
+    "defaultBadge": "Default",
+    "online": "Online",
+    "offlineSince": "Offline (last seen {time})",
+    "neverConnected": "Not connected yet",
+    "viaDialog": "Prints via the device's print dialog",
+    "setup": "Setup",
+    "setupTitle": "Connect “{name}”",
+    "setupIntro": "Do this once on the {model}. The printer then collects receipts from us over the internet, so any device can print without a print dialog.",
+    "setupUrl": "Server URL (paste into the printer)",
+    "copy": "Copy",
+    "copied": "Copied",
+    "urlSecret": "Keep this URL private: it lets a printer receive this branch's receipts.",
+    "statusOnline": "Connected: the printer is collecting jobs.",
+    "statusWaiting": "Waiting for the printer to connect…",
+    "newUrl": "Issue new URL",
+    "newUrlConfirm": "The old URL stops working. Enter the new URL in the printer again.",
+    "test": "Test print",
+    "testTitle": "Printer test",
+    "testSending": "Sending a test page…",
+    "testPrinted": "Test page printed.",
+    "testFailed": "The printer reported an error ({reason}). Check paper and cover.",
+    "testWaiting": "Sent. The printer has not collected it yet: check that it is on and connected.",
+    "brands": {
+      "epson": "Epson",
+      "star": "Star Micronics",
+      "other": "Other"
+    },
+    "connection": {
+      "epson_sdp": "Connects with Epson Server Direct Print (the printer needs internet access).",
+      "star_cloudprnt": "Connects with Star CloudPRNT (the printer needs internet access).",
+      "browser": "No cloud printing: receipts print through this device's print dialog and printer driver."
+    },
+    "steps": {
+      "epson": {
+        "1": "Connect the printer to the shop network (LAN or Wi-Fi) and print its status sheet to find its IP address.",
+        "2": "Open http://[printer IP]/ in a browser on the same network and sign in (default user epson, password on the printer label).",
+        "3": "Open Server Direct Print, set it to Enable and paste the server URL below. Set the interval to 5 seconds.",
+        "4": "Save and let the printer restart.",
+        "5": "Come back here: the status turns Online. Tap Test print."
+      },
+      "star": {
+        "1": "Connect the printer to the shop network (LAN or Wi-Fi) and print its self-test to find its IP address.",
+        "2": "Open http://[printer IP]/ in a browser on the same network and sign in (default root / public).",
+        "3": "Open CloudPRNT, enable it and paste the server URL below. Set polling to 5 seconds.",
+        "4": "Save, then restart the printer.",
+        "5": "Come back here: the status turns Online. Tap Test print."
+      }
+    },
+    "errors": {
+      "unsupported_paper_width": "This model does not take that paper width.",
+      "unknown_printer_model": "Unknown printer model."
+    },
+    "picker": "Printer",
+    "pickerDevice": "This device's print dialog",
+    "printing": "Sending to {name}…",
+    "printed": "Printed on {name}.",
+    "printFailed": "{name} reported an error ({reason}). Check paper and cover.",
+    "printWaiting": "Sent to {name}, which has not collected it yet: check that it is on and connected.",
+    "renderFailed": "The receipt could not be prepared for printing."
   }
 }

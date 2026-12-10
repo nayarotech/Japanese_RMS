@@ -909,6 +909,46 @@ export interface BusinessDayReopensTable {
   reopened_at: Generated<Date>;
 }
 
+export interface PrintersTable {
+  id: Generated<string>;
+  tenant_id: string;
+  location_id: string;
+  name: string;
+  model: string;
+  paper_mm: number;
+  is_default: Generated<boolean>;
+  last_seen_at: NullableTimestamp;
+  last_status: string | null;
+  version: Generated<number>;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+export interface PrinterTokensTable {
+  token: string;
+  tenant_id: string;
+  location_id: string;
+  printer_id: string;
+  issued_at: Generated<Date>;
+  revoked_at: NullableTimestamp;
+}
+export type PrintJobStatus = "queued" | "sent" | "printed" | "failed";
+export interface PrintJobsTable {
+  id: Generated<string>;
+  tenant_id: string;
+  location_id: string;
+  printer_id: string;
+  kind: "receipt" | "test";
+  receipt_id: string | null;
+  status: Generated<PrintJobStatus>;
+  width_dots: number;
+  height_dots: number;
+  raster: Buffer;
+  error: string | null;
+  created_by: string | null;
+  created_at: Generated<Date>;
+  sent_at: NullableTimestamp;
+  finished_at: NullableTimestamp;
+}
 export interface Database {
   brands: BrandsTable;
   brand_domains: BrandDomainsTable;
@@ -941,6 +981,9 @@ export interface Database {
   menu_option_groups: MenuOptionGroupsTable;
   menu_options: MenuOptionsTable;
   menu_item_option_groups: MenuItemOptionGroupsTable;
+  printers: PrintersTable;
+  printer_tokens: PrinterTokensTable;
+  print_jobs: PrintJobsTable;
   menu_plans: MenuPlansTable;
   menu_plan_items: MenuPlanItemsTable;
   table_session_plans: TableSessionPlansTable;
