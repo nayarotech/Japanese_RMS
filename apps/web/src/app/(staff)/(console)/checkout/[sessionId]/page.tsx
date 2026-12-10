@@ -255,8 +255,11 @@ export default function CheckoutPage() {
             {t("checkout.changeDue", { amount: formatYen(done.changeYen, locale) })}
           </p>
           <div className="mt-5 grid grid-cols-2 gap-2">
-            <Button className="h-12" onClick={() => router.push(`/receipts/${done.receiptId}`)}>
-              {t("checkout.receipt")}
+            <Button
+              className="h-12"
+              onClick={() => router.push(`/receipts/${done.receiptId}?print=1`)}
+            >
+              {t("checkout.printReceipt")}
             </Button>
             <Button variant="dark" className="h-12" onClick={() => router.push("/tables")}>
               {t("checkout.backToTables")}

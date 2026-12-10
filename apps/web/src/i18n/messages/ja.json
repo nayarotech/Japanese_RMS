@@ -176,6 +176,7 @@
     "done": "会計が完了しました",
     "changeDue": "お釣り：{amount}",
     "receipt": "レシート",
+    "printReceipt": "レシートを印刷",
     "backToTables": "テーブルへ戻る",
     "nothingToPay": "お支払いはありません。",
     "confirm": "現金 {amount} で会計を完了しますか？",
@@ -192,6 +193,10 @@
     "cash": "現金",
     "change": "お釣り",
     "print": "印刷",
+    "paper": "用紙幅",
+    "paperCustom": "カスタム",
+    "customMm": "用紙幅（mm）",
+    "printHint": "用紙 {paper}mm（印字幅 {printable}mm）。印刷画面でレシートプリンターを選んでください。この端末は用紙幅を記憶します。",
     "pendingSpec": "レシート様式は承認済みの仕様に基づき確定予定です。"
   },
   "floor": {

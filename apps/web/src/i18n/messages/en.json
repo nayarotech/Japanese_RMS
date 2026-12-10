@@ -176,6 +176,7 @@
     "done": "Payment complete",
     "changeDue": "Change due: {amount}",
     "receipt": "Receipt",
+    "printReceipt": "Print receipt",
     "backToTables": "Back to tables",
     "nothingToPay": "Nothing to pay.",
     "confirm": "Complete cash payment of {amount}?",
@@ -192,6 +193,10 @@
     "cash": "Cash",
     "change": "Change",
     "print": "Print",
+    "paper": "Paper width",
+    "paperCustom": "Custom",
+    "customMm": "Paper width in mm",
+    "printHint": "Paper {paper}mm (printed area {printable}mm). Choose your receipt printer in the print dialog; this device remembers the width.",
     "pendingSpec": "Receipt layout pending approved Japanese receipt specification."
   },
   "floor": {
