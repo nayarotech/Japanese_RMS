@@ -45,6 +45,7 @@ import {
   toAvailabilityView,
   updateMenu,
   updateMenuItem,
+  deleteMenuItem,
 } from "../index.js";
 import { Errors } from "../../../shared/errors/app-error.js";
 import {
@@ -64,6 +65,8 @@ const ItemBody = z.strictObject({
   priceYen: z.int().min(0).max(10_000_000),
   taxRateId: z.uuid(),
   takeoutTaxRateId: z.uuid().nullish(),
+  /** False = dine-in only (hidden online, refused on takeout/delivery orders). */
+  takeoutAvailable: z.boolean().optional(),
   nameJa: z.string().trim().min(1).max(80),
   nameEn: z.string().trim().min(1).max(80).nullish(),
   descriptionJa: z.string().trim().max(300).nullish(),
@@ -291,6 +294,26 @@ export function menuRoutes(deps: AppDeps, hooks: MenuRouteHooks = {}): Router {
       });
     });
     res.status(204).end();
+  });
+
+  r.delete("/menu/items/:id", async (req, res) => {
+    const ctx = staff(req);
+    requirePermission(ctx, "menu.manage");
+    const id = parse(Id, req.params["id"]);
+    const { version } = parse(z.strictObject({ version: z.int().min(1) }), req.body ?? {});
+    const outcome = await withTenantTransaction(deps.db, ctx, async (tx) => {
+      await requireFeature(tx, ctx.locationId, "dine_in_pos");
+      const how = await deleteMenuItem(tx, ctx.locationId, id, version);
+      await emitMenuChanged(tx, ctx);
+      await recordAudit(tx, ctx, {
+        action: "menu.item.deleted",
+        targetType: "menu_item",
+        targetId: id,
+        metadata: { outcome: how },
+      });
+      return how;
+    });
+    res.status(200).json({ outcome });
   });
 
   // ---------------------------------------------------------------- categories: edit, show/hide, delete, reorder

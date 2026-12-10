@@ -104,32 +104,29 @@ describe("demo data", () => {
 
     const res = await owner.post("/settings/demo-data", { mode: "fresh" });
     expect(res.status, JSON.stringify(res.body)).toBe(201);
-    // Every dish is accounted for: demo dishes have photo records (and 枝豆 is on an order), so they are archived;
-    // the fixture's never-ordered dishes and OWN-1 are deleted.
+    // Every dish is accounted for: demo dishes have photo records (and 枝豆 is on an order), so their rows are kept
+    // for history but marked deleted; the fixture's never-ordered dishes and OWN-1 are removed outright.
     const beforeCount =
       (before.body.categories as { items: unknown[] }[]).flatMap((c) => c.items).length + 1;
-    const { deletedItems, archivedItems } = res.body.reset as {
+    const { deletedItems, keptForHistory } = res.body.reset as {
       deletedItems: number;
-      archivedItems: number;
+      keptForHistory: number;
     };
-    expect(deletedItems + archivedItems).toBe(beforeCount);
-    expect(archivedItems).toBeGreaterThanOrEqual(30);
+    expect(deletedItems + keptForHistory).toBe(beforeCount);
+    expect(keptForHistory).toBeGreaterThanOrEqual(30);
     expect(res.body).toMatchObject({ plans: 2, optionGroups: 7, photos: 30, menus: 2 });
 
+    // The admin menu shows only the new demo: nothing deleted, no leftover category.
     const menu = await owner.get("/menu");
     const cats = menu.body.categories as {
       isActive: boolean;
-      name: { ja: string };
-      items: { code: string | null; isActive: boolean; image: unknown }[];
+      items: { code: string | null; image: unknown }[];
     }[];
-    const active = cats.filter((c) => c.isActive).flatMap((c) => c.items);
-    expect(active.every((i) => i.code?.startsWith("DEMO-"))).toBe(true);
-    expect(active.filter((i) => i.image !== null).length).toBe(30);
-    const archive = cats.filter((c) => !c.isActive);
-    expect(archive.map((c) => c.name.ja)).toEqual(["過去のメニュー"]);
-    expect(archive[0]!.items).toHaveLength(archivedItems);
-    expect(archive[0]!.items.every((i) => !i.isActive && i.code === null)).toBe(true);
-    expect(cats.flatMap((c) => c.items).some((i) => i.code === "OWN-1")).toBe(false);
+    expect(cats.every((c) => c.isActive)).toBe(true);
+    const all = cats.flatMap((c) => c.items);
+    expect(all).toHaveLength(30);
+    expect(all.every((i) => i.code?.startsWith("DEMO-"))).toBe(true);
+    expect(all.filter((i) => i.image !== null)).toHaveLength(30);
 
     const plans = (await owner.get("/menu/plans")).body.plans as { isActive: boolean }[];
     expect(plans).toHaveLength(2);

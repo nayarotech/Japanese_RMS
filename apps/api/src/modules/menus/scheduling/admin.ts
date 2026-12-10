@@ -118,6 +118,7 @@ async function validate(tx: Tx, locationId: string, input: MenuInput): Promise<v
       .select("id")
       .where("location_id", "=", locationId)
       .where("id", "in", [...unique])
+      .where("deleted_at", "is", null)
       .execute();
     if (found.length !== unique.size) {
       const known = new Set(found.map((r) => r.id));

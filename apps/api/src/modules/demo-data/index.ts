@@ -582,16 +582,16 @@ export async function missingDemoPhotos(
 export interface MenuResetResult {
   /** Dishes removed outright. */
   deletedItems: number;
-  /** Dishes kept for sales history / photo records, hidden in the 過去のメニュー category. */
-  archivedItems: number;
+  /** Deleted dishes whose rows stay only for past orders / photo records (shown nowhere). */
+  keptForHistory: number;
 }
 
 /**
  * Fresh start: clears this branch's menu (categories, dishes, option groups, menus, plans, storefront picks) so the
  * demo can be seeded onto an empty menu. Tables, tax rates, settings, orders and sales are kept.
  *
- * History is never lost: a dish that appears on a past order, or has a photo record, is not deleted but deactivated,
- * stripped of its code and moved to one hidden "過去のメニュー / Archived" category. A plan that has been used is
+ * History is never lost: a dish that appears on a past order, or has a photo record, is marked deleted (shown nowhere)
+ * rather than removed, so receipts and sales keep their link. A plan that has been used is
  * deactivated. Refused while any table is open (the menu would change under seated guests).
  */
 export async function resetBranchMenu(tx: Tx, ctx: StaffContext): Promise<MenuResetResult> {
@@ -628,7 +628,7 @@ export async function resetBranchMenu(tx: Tx, ctx: StaffContext): Promise<MenuRe
   await tx.deleteFrom("menus").where("location_id", "=", loc).execute();
   await tx.deleteFrom("storefront_featured_items").where("location_id", "=", loc).execute();
 
-  // Dishes: keep (archived) what history refers to, delete the rest.
+  // Dishes: mark deleted what history refers to, remove the rest.
   const items = await tx
     .selectFrom("menu_items as m")
     .select([
@@ -652,29 +652,20 @@ export async function resetBranchMenu(tx: Tx, ctx: StaffContext): Promise<MenuRe
           .as("keep"),
     ])
     .where("m.location_id", "=", loc)
+    .where("m.deleted_at", "is", null)
     .execute();
   const keep = items.filter((i) => i.keep).map((i) => i.id);
   const drop = items.filter((i) => !i.keep).map((i) => i.id);
 
-  let archiveId: string | null = null;
   if (keep.length > 0) {
-    archiveId = await createCategory(tx, ctx.tenantId, loc, {
-      nameJa: "過去のメニュー",
-      nameEn: "Archived",
-      sortOrder: 9999,
-    });
-    await tx
-      .updateTable("menu_categories")
-      .set({ is_active: false })
-      .where("id", "=", archiveId)
-      .execute();
+    // Gone from every screen; the rows stay only so past receipts and sales keep their link.
     await tx
       .updateTable("menu_items")
       .set((eb) => ({
+        deleted_at: new Date(),
         is_active: false,
         is_available: false,
         code: null,
-        category_id: archiveId as string,
         version: eb("version", "+", 1),
         updated_at: new Date(),
       }))
@@ -693,15 +684,34 @@ export async function resetBranchMenu(tx: Tx, ctx: StaffContext): Promise<MenuRe
     await tx.deleteFrom("menu_items").where("id", "in", drop).execute();
   }
 
-  // Every category except the archive.
-  const cats = tx.selectFrom("menu_categories").select("id").where("location_id", "=", loc);
-  const doomed = archiveId ? cats.where("id", "!=", archiveId) : cats;
-  await tx.deleteFrom("menu_category_translations").where("category_id", "in", doomed).execute();
-  let catDelete = tx.deleteFrom("menu_categories").where("location_id", "=", loc);
-  if (archiveId) catDelete = catDelete.where("id", "!=", archiveId);
-  await catDelete.execute();
+  // Categories: removed, or marked deleted when deleted dishes still point at them.
+  const referenced = tx
+    .selectFrom("menu_items")
+    .select("category_id")
+    .where("location_id", "=", loc);
+  await tx
+    .updateTable("menu_categories")
+    .set({ deleted_at: new Date(), is_active: false })
+    .where("location_id", "=", loc)
+    .where("deleted_at", "is", null)
+    .where("id", "in", referenced)
+    .execute();
+  const unreferenced = tx
+    .selectFrom("menu_categories")
+    .select("id")
+    .where("location_id", "=", loc)
+    .where("id", "not in", referenced);
+  await tx
+    .deleteFrom("menu_category_translations")
+    .where("category_id", "in", unreferenced)
+    .execute();
+  await tx
+    .deleteFrom("menu_categories")
+    .where("location_id", "=", loc)
+    .where("id", "not in", referenced)
+    .execute();
 
-  const result = { deletedItems: drop.length, archivedItems: keep.length };
+  const result = { deletedItems: drop.length, keptForHistory: keep.length };
   await recordAudit(tx, ctx, {
     action: "demo_data.menu_reset",
     targetType: "location",

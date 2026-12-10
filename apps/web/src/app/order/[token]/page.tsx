@@ -79,6 +79,7 @@ const SHOP_ERRORS = new Set([
   "ordering_unavailable",
   "item_unavailable",
   "item_not_found",
+  "item_not_for_takeout",
   "item_not_available_at_time",
   "too_many_pending_orders",
   "rate_limited",
@@ -125,6 +126,7 @@ const RELOAD_ON = new Set([
   "invalid_pickup_time",
   "item_unavailable",
   "item_not_found",
+  "item_not_for_takeout",
   "item_not_available_at_time",
 ]);
 

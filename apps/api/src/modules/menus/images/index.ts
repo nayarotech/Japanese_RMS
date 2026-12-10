@@ -94,7 +94,8 @@ async function assertItemInLocation(tx: Tx, locationId: string, itemId: string, 
     .selectFrom("menu_items")
     .select("id")
     .where("id", "=", itemId)
-    .where("location_id", "=", locationId);
+    .where("location_id", "=", locationId)
+    .where("deleted_at", "is", null);
   if (lock) q = q.forUpdate();
   // RLS limits this to the caller's tenant; the location filter limits it to the caller's branch.
   if (!(await q.executeTakeFirst())) throw Errors.notFound("menu item");

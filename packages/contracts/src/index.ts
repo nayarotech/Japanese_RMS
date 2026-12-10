@@ -167,6 +167,8 @@ export interface MenuItemDto {
   /** Takeout/delivery tax rate (null = same as dine-in). */
   takeoutTaxRateId: string | null;
   takeoutTaxRateBp: number;
+  /** False = dine-in only: hidden from online ordering, refused on takeout/delivery orders. */
+  takeoutAvailable: boolean;
   isAvailable: boolean;
   isActive: boolean;
   sortOrder: number;

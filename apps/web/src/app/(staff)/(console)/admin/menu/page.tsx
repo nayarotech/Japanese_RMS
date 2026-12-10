@@ -25,7 +25,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { LangToggle } from "../../../../../components/LangToggle";
 import { MenuItemImage } from "../../../../../components/MenuItemImage";
 import { PageHeader } from "../../../../../components/PageHeader";
-import { Banner, Button, Dialog, Spinner } from "../../../../../components/ui";
+import { Banner, Button, ConfirmButton, Dialog, Spinner } from "../../../../../components/ui";
 import {
   MenuPhotoField,
   type PhotoChange,
@@ -53,6 +53,7 @@ interface ItemFields {
   categoryId: string;
   taxRateId: string;
   takeoutTaxRateId: string | null;
+  takeoutAvailable: boolean;
   priceYen: number;
   nameJa: string;
   nameEn: string | null;
@@ -60,6 +61,12 @@ interface ItemFields {
 
 /** Select value meaning "enter the percentage by hand" (tax law changes faster than releases). */
 const CUSTOM_TAX = "__custom";
+/** Takeout select value meaning "dine-in only" (not sold for takeout / delivery). */
+const NO_TAKEOUT = "__no_takeout";
+
+/** Store rates highest first (10% standard, then 8% reduced): the usual choice on top. */
+const byRateDesc = (rates: StaffMenuResponse["taxRates"]) =>
+  [...rates].sort((a, b) => b.rateBp - a.rateBp);
 
 /** Percent text ("8", "10", "8.5") to basis points; null when not a valid 0–100% with at most 2 decimals. */
 function percentToBp(text: string): number | null {
@@ -81,7 +88,9 @@ function readFields(f: FormData): ItemFields {
   return {
     categoryId: field(f, "categoryId"),
     taxRateId: field(f, "taxRateId"),
-    takeoutTaxRateId: field(f, "takeoutTaxRateId") || null,
+    takeoutTaxRateId:
+      field(f, "takeoutTaxRateId") === NO_TAKEOUT ? null : field(f, "takeoutTaxRateId") || null,
+    takeoutAvailable: field(f, "takeoutTaxRateId") !== NO_TAKEOUT,
     priceYen: Number(field(f, "priceYen")),
     nameJa: field(f, "nameJa"),
     nameEn: field(f, "nameEn") || null,
@@ -351,10 +360,14 @@ export default function AdminMenuPage() {
                                 ) : null}
                               </p>
                               <p className="text-[12px] text-muted">
-                                {t("adminMenu.taxSummary", {
-                                  dineIn: ratePercent(i.taxRateBp),
-                                  takeout: ratePercent(i.takeoutTaxRateBp),
-                                })}
+                                {i.takeoutAvailable
+                                  ? t("adminMenu.taxSummary", {
+                                      dineIn: ratePercent(i.taxRateBp),
+                                      takeout: ratePercent(i.takeoutTaxRateBp),
+                                    })
+                                  : t("adminMenu.taxSummaryDineInOnly", {
+                                      dineIn: ratePercent(i.taxRateBp),
+                                    })}
                                 {!i.image && (
                                   <span className="ml-2">· {t("adminMenu.photo.none")}</span>
                                 )}
@@ -669,6 +682,20 @@ function ItemDialog({
   const toggle = <T,>(list: T[], value: T, on: boolean) =>
     on ? [...list, value] : list.filter((x) => x !== value);
 
+  async function remove() {
+    if (!item) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await staffApi.send("DELETE", `/menu/items/${item.id}`, { version: item.version });
+    } catch (err) {
+      setError(t(errorKey(err)));
+      setSaving(false);
+      return;
+    }
+    await onSaved(item.id, false);
+  }
+
   async function save(e: FormSubmitEvent) {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
@@ -817,14 +844,16 @@ function ItemDialog({
           name="taxRateId"
           label={t("adminMenu.tax")}
           rates={menu.taxRates}
-          defaultValue={item?.taxRateId ?? menu.taxRates[0]?.id ?? CUSTOM_TAX}
+          defaultValue={item?.taxRateId ?? byRateDesc(menu.taxRates)[0]?.id ?? CUSTOM_TAX}
           inputClass={inputClass}
         />
         <TaxRateField
           name="takeoutTaxRateId"
           label={t("adminMenu.takeoutTax")}
           rates={menu.taxRates}
-          defaultValue={item?.takeoutTaxRateId ?? ""}
+          defaultValue={
+            item && !item.takeoutAvailable ? NO_TAKEOUT : (item?.takeoutTaxRateId ?? "")
+          }
           sameAsDineIn
           inputClass={inputClass}
         />
@@ -913,7 +942,17 @@ function ItemDialog({
           </fieldset>
         )}
         {error && <Banner>{error}</Banner>}
-        <div className="grid grid-cols-2 gap-2 pt-1">
+        <div className={`grid gap-2 pt-1 ${item ? "grid-cols-3" : "grid-cols-2"}`}>
+          {item && (
+            <ConfirmButton
+              className="h-12 text-brand"
+              label={t("adminMenu.deleteItem")}
+              message={t("adminMenu.deleteItemConfirm", { name: pickName(item.name, locale) })}
+              confirmLabel={t("adminMenu.deleteItem")}
+              cancelLabel={t("common.cancel")}
+              onConfirm={() => void remove()}
+            />
+          )}
           <Button className="h-12" onClick={onClose} disabled={saving}>
             {t("common.cancel")}
           </Button>
@@ -955,12 +994,13 @@ function TaxRateField({
           className={inputClass}
         >
           {sameAsDineIn && <option value="">{t("adminMenu.sameAsDineIn")}</option>}
-          {rates.map((r) => (
+          {byRateDesc(rates).map((r) => (
             <option key={r.id} value={r.id}>
               {ratePercent(r.rateBp)}% ({r.code})
             </option>
           ))}
           <option value={CUSTOM_TAX}>{t("adminMenu.customTax")}</option>
+          {sameAsDineIn && <option value={NO_TAKEOUT}>{t("adminMenu.noTakeout")}</option>}
         </select>
       </label>
       {value === CUSTOM_TAX && (

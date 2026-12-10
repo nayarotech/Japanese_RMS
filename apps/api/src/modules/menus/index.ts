@@ -101,6 +101,8 @@ export interface MenuItemView {
   taxRateId: string;
   takeoutTaxRateId: string | null;
   takeoutTaxRateBp: number;
+  /** False = dine-in only: hidden from the online storefront, refused on takeout/delivery orders. */
+  takeoutAvailable: boolean;
   isAvailable: boolean;
   isActive: boolean;
   sortOrder: number;
@@ -143,7 +145,8 @@ export async function getMenu(
       j.onRef("ten.category_id", "=", "c.id").on("ten.locale", "=", "en"),
     )
     .select(["c.id", "c.sort_order", "c.is_active", "tja.name as name_ja", "ten.name as name_en"])
-    .where("c.location_id", "=", locationId);
+    .where("c.location_id", "=", locationId)
+    .where("c.deleted_at", "is", null);
   if (opts.publicView) catQuery = catQuery.where("c.is_active", "=", true);
   const categories = await catQuery.orderBy("c.sort_order").orderBy("c.id").execute();
 
@@ -170,6 +173,7 @@ export async function getMenu(
       "i.price_yen",
       "i.is_available",
       "i.is_active",
+      "i.takeout_available",
       "i.sort_order",
       "i.version",
       "i.tags",
@@ -186,7 +190,8 @@ export async function getMenu(
       "img.thumb_width as img_thumb_width",
       "img.thumb_height as img_thumb_height",
     ])
-    .where("i.location_id", "=", locationId);
+    .where("i.location_id", "=", locationId)
+    .where("i.deleted_at", "is", null);
   if (opts.publicView) itemQuery = itemQuery.where("i.is_active", "=", true);
   const items = await itemQuery.orderBy("i.sort_order").orderBy("i.id").execute();
   const optionGroups = await getItemOptionGroups(
@@ -209,6 +214,7 @@ export async function getMenu(
       taxRateId: i.tax_rate_id,
       takeoutTaxRateId: i.takeout_tax_rate_id,
       takeoutTaxRateBp: i.takeout_rate_bp ?? i.rate_bp,
+      takeoutAvailable: i.takeout_available,
       isAvailable: i.is_available,
       isActive: i.is_active,
       sortOrder: i.sort_order,
@@ -313,6 +319,7 @@ export async function getOrderableItems(
       "ttr.rate_bp as takeout_rate_bp",
       "i.is_available",
       "i.is_active",
+      "i.takeout_available",
       "c.is_active as category_active",
       "tr.rate_bp",
       "tja.name as name_ja",
@@ -320,12 +327,17 @@ export async function getOrderableItems(
     ])
     .where("i.location_id", "=", locationId)
     .where("i.id", "in", unique)
+    .where("i.deleted_at", "is", null)
     .execute();
   const map = new Map<string, OrderableItem>();
   for (const r of rows) {
     if (!r.is_active || !r.category_active) continue;
     if (!r.is_available)
       throw Errors.unprocessable("item_unavailable", "An item is sold out", { menuItemId: r.id });
+    if (channel === "takeout" && !r.takeout_available)
+      throw Errors.unprocessable("item_not_for_takeout", "An item is dine-in only", {
+        menuItemId: r.id,
+      });
     map.set(r.id, {
       id: r.id,
       nameJa: r.name_ja ?? "",
@@ -415,13 +427,15 @@ export async function getAvailableMenu(
   const visible = opts.browseOnly
     ? new Set(resolved.menus.flatMap((m) => m.itemIds))
     : new Set(resolved.availableItemMenus.keys());
+  // Online pickup / delivery never shows dine-in-only dishes.
+  const online = opts.time.context === "ONLINE_PICKUP" || opts.time.context === "ONLINE_DELIVERY";
   return {
     categories: categories
       .map((c) => ({
         ...c,
         // Show the price the server will charge now (time-of-day pricing); browse-only shows normal prices.
         items: c.items
-          .filter((i) => visible.has(i.id))
+          .filter((i) => visible.has(i.id) && (!online || i.takeoutAvailable))
           .map((i) =>
             opts.browseOnly ? i : { ...i, priceYen: priceAt(resolved, i.id, i.priceYen) },
           ),
@@ -449,6 +463,7 @@ export async function setItemAvailability(
     }))
     .where("id", "=", itemId)
     .where("location_id", "=", locationId)
+    .where("deleted_at", "is", null)
     .executeTakeFirst();
   if (res.numUpdatedRows === 0n) throw Errors.notFound("menu item");
 }
@@ -459,6 +474,8 @@ export interface MenuItemInput {
   priceYen: number;
   taxRateId: string;
   takeoutTaxRateId?: string | null | undefined;
+  /** False = dine-in only. Omitted: true on create, unchanged on update. */
+  takeoutAvailable?: boolean | undefined;
   nameJa: string;
   nameEn?: string | null | undefined;
   descriptionJa?: string | null | undefined;
@@ -488,6 +505,7 @@ export async function createMenuItem(
       price_yen: input.priceYen,
       tax_rate_id: input.taxRateId,
       takeout_tax_rate_id: input.takeoutTaxRateId ?? null,
+      takeout_available: input.takeoutAvailable ?? true,
       sort_order: input.sortOrder ?? (await nextItemSortOrder(tx, input.categoryId)),
       tags: [...new Set(input.tags ?? [])],
       allergens: [...new Set(input.allergens ?? [])],
@@ -514,6 +532,7 @@ export async function updateMenuItem(
     .select("id")
     .where("id", "=", itemId)
     .where("location_id", "=", locationId)
+    .where("deleted_at", "is", null)
     .executeTakeFirst();
   if (!own) throw Errors.notFound("menu item");
   await assertCategoryAndTax(tx, locationId, input.categoryId, input.taxRateId);
@@ -528,6 +547,9 @@ export async function updateMenuItem(
       ...(input.takeoutTaxRateId === undefined
         ? {}
         : { takeout_tax_rate_id: input.takeoutTaxRateId }),
+      ...(input.takeoutAvailable === undefined
+        ? {}
+        : { takeout_available: input.takeoutAvailable }),
       ...(input.sortOrder === undefined ? {} : { sort_order: input.sortOrder }),
       ...(input.tags === undefined ? {} : { tags: [...new Set(input.tags)] }),
       ...(input.allergens === undefined ? {} : { allergens: [...new Set(input.allergens)] }),
@@ -544,6 +566,83 @@ export async function updateMenuItem(
   await upsertItemTranslations(tx, tenantId, itemId, input);
   if (input.optionGroupIds !== undefined)
     await setItemOptionGroups(tx, tenantId, locationId, itemId, input.optionGroupIds);
+}
+
+/**
+ * Deletes a dish. One that no order and no photo record refers to is removed outright. One with history is kept
+ * only as a reference for past receipts and sales: marked deleted (and inactive, sold out, code freed), its photo
+ * retired, and taken off every menu, plan, option link and storefront pick, so no screen shows it again.
+ * Returns how it was deleted.
+ */
+export async function deleteMenuItem(
+  tx: Tx,
+  locationId: string,
+  itemId: string,
+  version: number,
+): Promise<"removed" | "kept_for_history"> {
+  const row = await tx
+    .selectFrom("menu_items as m")
+    .select([
+      "m.id",
+      "m.version",
+      (eb) =>
+        eb
+          .or([
+            eb.exists(
+              eb
+                .selectFrom("order_items as oi")
+                .select("oi.id")
+                .whereRef("oi.menu_item_id", "=", "m.id"),
+            ),
+            eb.exists(
+              eb
+                .selectFrom("menu_item_images as img")
+                .select("img.id")
+                .whereRef("img.menu_item_id", "=", "m.id"),
+            ),
+          ])
+          .as("has_history"),
+    ])
+    .where("m.id", "=", itemId)
+    .where("m.location_id", "=", locationId)
+    .where("m.deleted_at", "is", null)
+    .forUpdate()
+    .executeTakeFirst();
+  if (!row) throw Errors.notFound("menu item");
+  if (row.version !== version)
+    throw Errors.conflict("version_conflict", "Menu item was changed by someone else");
+
+  // Off every menu, plan, option link and storefront pick (cascades cover some of these on a hard delete only).
+  await tx.deleteFrom("menu_item_assignments").where("menu_item_id", "=", itemId).execute();
+  await tx.deleteFrom("menu_plan_items").where("menu_item_id", "=", itemId).execute();
+  await tx.deleteFrom("menu_item_option_groups").where("menu_item_id", "=", itemId).execute();
+  await tx.deleteFrom("storefront_featured_items").where("menu_item_id", "=", itemId).execute();
+
+  if (!row.has_history) {
+    await tx.deleteFrom("menu_item_translations").where("menu_item_id", "=", itemId).execute();
+    await tx.deleteFrom("menu_items").where("id", "=", itemId).execute();
+    return "removed";
+  }
+  await tx
+    .updateTable("menu_items")
+    .set((eb) => ({
+      deleted_at: new Date(),
+      is_active: false,
+      is_available: false,
+      code: null,
+      version: eb("version", "+", 1),
+      updated_at: new Date(),
+    }))
+    .where("id", "=", itemId)
+    .execute();
+  // The image sweeper removes the stored files of retired photos.
+  await tx
+    .updateTable("menu_item_images")
+    .set({ status: "retired", retired_at: new Date() })
+    .where("menu_item_id", "=", itemId)
+    .where("status", "=", "active")
+    .execute();
+  return "kept_for_history";
 }
 
 /** New items go to the end of their category unless a position is given. */
@@ -603,6 +702,7 @@ export async function updateCategory(
     .set(input.isActive === undefined ? { id: categoryId } : { is_active: input.isActive })
     .where("id", "=", categoryId)
     .where("location_id", "=", locationId)
+    .where("deleted_at", "is", null)
     .executeTakeFirst();
   if (res.numUpdatedRows === 0n) throw Errors.notFound("menu category");
   const rows: { locale: "ja" | "en"; name: string }[] = [{ locale: "ja", name: input.nameJa }];
@@ -624,8 +724,8 @@ export async function updateCategory(
 }
 
 /**
- * Deletes an EMPTY category. Items are never deleted with it (they may be referenced by orders): move or delete the
- * items first, or hide the category instead.
+ * Deletes an EMPTY category (no live dishes): move or delete its dishes first, or hide the category instead. When
+ * deleted dishes (kept for order history) still point at it, the category is marked deleted rather than removed.
  */
 export async function deleteCategory(
   tx: Tx,
@@ -637,12 +737,14 @@ export async function deleteCategory(
     .select("id")
     .where("id", "=", categoryId)
     .where("location_id", "=", locationId)
+    .where("deleted_at", "is", null)
     .executeTakeFirst();
   if (!own) throw Errors.notFound("menu category");
   const item = await tx
     .selectFrom("menu_items")
     .select("id")
     .where("category_id", "=", categoryId)
+    .where("deleted_at", "is", null)
     .limit(1)
     .executeTakeFirst();
   if (item)
@@ -650,6 +752,20 @@ export async function deleteCategory(
       "category_not_empty",
       "Move or remove the items of this category before deleting it",
     );
+  const history = await tx
+    .selectFrom("menu_items")
+    .select("id")
+    .where("category_id", "=", categoryId)
+    .limit(1)
+    .executeTakeFirst();
+  if (history) {
+    await tx
+      .updateTable("menu_categories")
+      .set({ deleted_at: new Date(), is_active: false })
+      .where("id", "=", categoryId)
+      .execute();
+    return;
+  }
   await tx.deleteFrom("menu_category_translations").where("category_id", "=", categoryId).execute();
   await tx.deleteFrom("menu_categories").where("id", "=", categoryId).execute();
 }
@@ -664,6 +780,7 @@ export async function reorderCategories(
     .selectFrom("menu_categories")
     .select("id")
     .where("location_id", "=", locationId)
+    .where("deleted_at", "is", null)
     .execute();
   assertSameSet(
     rows.map((r) => r.id),
@@ -691,6 +808,7 @@ export async function reorderItems(
     .select("id")
     .where("location_id", "=", locationId)
     .where("category_id", "=", categoryId)
+    .where("deleted_at", "is", null)
     .execute();
   if (rows.length === 0 && ids.length > 0) throw Errors.notFound("menu category");
   assertSameSet(
@@ -726,6 +844,7 @@ async function assertCategoryAndTax(
       .select("id")
       .where("id", "=", categoryId)
       .where("location_id", "=", locationId)
+      .where("deleted_at", "is", null)
       .executeTakeFirst(),
     tx
       .selectFrom("tax_rates")

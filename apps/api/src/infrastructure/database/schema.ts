@@ -293,6 +293,8 @@ export interface MenuCategoriesTable {
   sort_order: Generated<number>;
   is_active: Generated<boolean>;
   created_at: Generated<Date>;
+  /** Deleted category kept only because deleted dishes (order history) still point at it. */
+  deleted_at: NullableTimestamp;
 }
 export interface MenuCategoryTranslationsTable {
   tenant_id: string;
@@ -317,6 +319,10 @@ export interface MenuItemsTable {
   updated_at: Generated<Date>;
   tags: ColumnType<string[], string[] | undefined, string[]>;
   allergens: ColumnType<string[], string[] | undefined, string[]>;
+  /** False = dine-in only (hidden online, refused on takeout/delivery orders). */
+  takeout_available: Generated<boolean>;
+  /** Deleted dish kept only for order history; treated as gone everywhere else. */
+  deleted_at: NullableTimestamp;
 }
 /** One chosen option as snapshotted on an order line (names in every language, price delta in yen). */
 export interface OrderItemOptionSnapshot {

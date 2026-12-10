@@ -92,6 +92,7 @@ async function assertRefs(tx: Tx, locationId: string, input: PlanInput): Promise
       .select("id")
       .where("location_id", "=", locationId)
       .where("id", "in", [...input.itemIds])
+      .where("deleted_at", "is", null)
       .execute();
     if (found.length !== input.itemIds.length)
       throw Errors.unprocessable("item_not_found", "Unknown menu item");

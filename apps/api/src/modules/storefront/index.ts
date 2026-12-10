@@ -197,6 +197,7 @@ export async function saveStorefrontSettings(
       .select("id")
       .where("location_id", "=", ctx.locationId)
       .where("id", "in", ids)
+      .where("deleted_at", "is", null)
       .execute();
     if (found.length !== ids.length)
       throw Errors.unprocessable("invalid_featured_item", "A featured item is not on this menu");
