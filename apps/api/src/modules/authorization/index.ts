@@ -44,6 +44,9 @@ export const PERMISSIONS = [
   "sales.view",
   "business_day.close",
   "business_day.reopen",
+  // POS hardware: opening a cash drawer by hand (no sale, change, refund, test, recovering a failed/unknown opening).
+  // Owners and managers; NOT cashiers until FORRES decides (a sale's own opening needs only checkout.perform).
+  "cash_drawer.open",
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 

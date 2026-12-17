@@ -18,6 +18,7 @@ import {
   ReceiptSection,
   RestaurantSection,
 } from "../../../../../features/settings/InfoSections";
+import { HardwareSection } from "../../../../../features/settings/HardwareSection";
 import { DemoDataSection } from "../../../../../features/settings/DemoDataSection";
 import { PrintersSection } from "../../../../../features/settings/PrintersSection";
 import { TaxSection } from "../../../../../features/settings/TaxSection";
@@ -31,6 +32,7 @@ const SECTIONS = [
   "tax",
   "receipt",
   "printers",
+  "hardware",
   "other",
   "demo",
 ] as const;
@@ -120,6 +122,7 @@ export default function SettingsPage() {
               <TaxSection s={s} reload={reload} />
               <ReceiptSection s={s} reload={reload} onDirty={onDirty} />
               <PrintersSection canManage={s.permissions.canManage} />
+              <HardwareSection canManage={s.permissions.canManage} />
               <OtherSection
                 s={s}
                 reload={reload}

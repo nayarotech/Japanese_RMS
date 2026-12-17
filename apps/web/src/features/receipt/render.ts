@@ -8,7 +8,7 @@ import { formatDateTime, formatYen, pickSnapshotName, ratePercent } from "../../
 
 type T = (key: string, values?: Record<string, string | number>) => string;
 
-type Block =
+export type Block =
   | { kind: "center"; text: string; size: number; bold?: boolean }
   | { kind: "pair"; left: string; right: string; size: number; bold?: boolean; indent?: number }
   | { kind: "rule" }
@@ -20,10 +20,32 @@ export function printableDots(paperMm: number): number {
   return Math.min(1024, Math.floor((mm * 8) / 8) * 8);
 }
 
-function receiptBlocks(receipt: ReceiptDto, t: T, locale: string, base: number): Block[] {
+/** Printed on every reprint: which copy it is and when it was printed (the original keeps its issue time). */
+export interface ReprintMark {
+  copyNo: number;
+  printedAt: string;
+}
+
+/** The receipt's layout as text blocks (exported for tests: what will be drawn, before any canvas). */
+export function receiptBlocks(
+  receipt: ReceiptDto,
+  t: T,
+  locale: string,
+  base: number,
+  mark?: ReprintMark,
+): Block[] {
   const b = receipt.body;
   const small = Math.round(base * 0.85);
   const out: Block[] = [];
+  if (mark) {
+    out.push({
+      kind: "center",
+      text: t("receipt.reprintMark"),
+      size: Math.round(base * 1.3),
+      bold: true,
+    });
+    out.push({ kind: "gap", px: base / 3 });
+  }
   if (b.restaurantName) out.push({ kind: "center", text: b.restaurantName, size: base });
   out.push({ kind: "center", text: b.locationName, size: Math.round(base * 1.3), bold: true });
   if (b.address) out.push({ kind: "center", text: b.address, size: small });
@@ -100,6 +122,17 @@ function receiptBlocks(receipt: ReceiptDto, t: T, locale: string, base: number):
   if (b.footer) {
     out.push({ kind: "gap", px: base / 2 });
     for (const line of b.footer.split("\n")) out.push({ kind: "center", text: line, size: small });
+  }
+  if (mark) {
+    out.push({ kind: "rule" });
+    out.push({
+      kind: "center",
+      text: t("receipt.reprintNote", {
+        copy: mark.copyNo,
+        time: formatDateTime(mark.printedAt, locale, b.timeZone),
+      }),
+      size: small,
+    });
   }
   return out;
 }
@@ -237,8 +270,14 @@ async function render(blocks: (base: number) => Block[], paperMm: number): Promi
   return { widthDots: width, heightDots: canvas.height, raster, deflated: await deflate(raster) };
 }
 
-export function renderReceipt(receipt: ReceiptDto, t: T, locale: string, paperMm: number) {
-  return render((base) => receiptBlocks(receipt, t, locale, base), paperMm);
+export function renderReceipt(
+  receipt: ReceiptDto,
+  t: T,
+  locale: string,
+  paperMm: number,
+  mark?: ReprintMark,
+) {
+  return render((base) => receiptBlocks(receipt, t, locale, base, mark), paperMm);
 }
 
 export function renderTestPage(t: T, printerName: string, paperMm: number) {

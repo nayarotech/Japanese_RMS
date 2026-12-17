@@ -9,8 +9,16 @@
  * - RawBT                (Android only): raw ESC/POS raster bytes, Android intent URL.
  *
  * Every route prints the same 1-bit image the cloud printers get, so the receipt looks identical everywhere.
+ *
+ * Cash drawer (on the printer's drawer-kick port), per the makers' documentation:
+ * - PassPRNT `drawer=ahead` (opens before printing; also allowed with nothing to print). No pin choice: drawer 1.
+ * - TM Print Assistant: ePOS-Print XML `<pulse drawer="drawer_1|drawer_2">` in the data.
+ * - SII URL Print Agent `Drawer=yes` (only together with a PDF to print).
+ * - RawBT: ESC/POS `ESC p` in the raw bytes.
+ * A drawer command is only added for a claimed drawer operation, never for a reprint.
  */
-import type { PrinterConnection } from "@restaurant-platform/contracts";
+import type { DrawerPin, PrinterConnection } from "@restaurant-platform/contracts";
+import { drawerBytes, receiptBytes } from "../hardware/escpos";
 import { type RenderedJob, toBase64 } from "./render";
 
 export type DeviceConnection = Extract<
@@ -76,32 +84,16 @@ export function receiptPdf(job: RenderedJob): Uint8Array {
   return concat(parts);
 }
 
-/** ESC/POS: initialise, the raster in GS v 0 blocks, feed, partial cut. */
-export function receiptEscPos(job: RenderedJob): Uint8Array {
-  const bytesPerRow = job.widthDots / 8;
-  const parts: Uint8Array[] = [Uint8Array.of(0x1b, 0x40)];
-  for (let y = 0; y < job.heightDots; y += 128) {
-    const rows = Math.min(128, job.heightDots - y);
-    parts.push(
-      Uint8Array.of(
-        0x1d,
-        0x76,
-        0x30,
-        0,
-        bytesPerRow & 0xff,
-        bytesPerRow >> 8,
-        rows & 0xff,
-        rows >> 8,
-      ),
-      job.raster.subarray(y * bytesPerRow, (y + rows) * bytesPerRow),
-    );
-  }
-  parts.push(Uint8Array.of(0x1b, 0x64, 4, 0x1d, 0x56, 0x42, 0));
-  return concat(parts);
+/** ESC/POS: initialise, (drawer pulse), the raster in GS v 0 blocks, feed, partial cut. */
+export function receiptEscPos(job: RenderedJob, drawer?: DrawerPin): Uint8Array {
+  return receiptBytes(job, drawer ? { drawer } : {});
 }
 
+const eposPulse = (pin: DrawerPin) =>
+  `<pulse drawer="${pin === "pin5" ? "drawer_2" : "drawer_1"}" time="pulse_100"/>`;
+
 /** ePOS-Print XML: the raster as monochrome images (256-row elements), feed, cut, as the cloud route sends. */
-export function receiptEposXml(job: RenderedJob): string {
+export function receiptEposXml(job: RenderedJob, drawer?: DrawerPin): string {
   const bytesPerRow = job.widthDots / 8;
   const images: string[] = [];
   for (let y = 0; y < job.heightDots; y += 256) {
@@ -111,39 +103,80 @@ export function receiptEposXml(job: RenderedJob): string {
       `<image width="${String(job.widthDots)}" height="${String(rows)}" color="color_1" mode="mono">${data}</image>`,
     );
   }
-  return `<epos-print xmlns="http://www.epson-pos.com/schemas/2011/03/epos-print"><text align="center"/>${images.join("")}<feed line="3"/><cut type="feed"/></epos-print>`;
+  return `<epos-print xmlns="http://www.epson-pos.com/schemas/2011/03/epos-print">${drawer ? eposPulse(drawer) : ""}<text align="center"/>${images.join("")}<feed line="3"/><cut type="feed"/></epos-print>`;
 }
 
-const RESULT = "printed";
-const pageUrl = () => `${window.location.origin}${window.location.pathname}`;
-const back = (tag: string) => `${pageUrl()}?${RESULT}=${tag}`;
-const e = encodeURIComponent;
+/** Where the maker's app returns, with the ids of what it was asked to do. */
+export interface DeviceCallback {
+  /** Path of the page to come back to (the receipt, or Settings for a test print). */
+  path: string;
+  receiptPrintId?: string | null;
+  drawerOperationId?: string | null;
+}
 
-/** The URL that opens the maker's app and prints `job` (`paperMm` 58 or 80). */
+const e = encodeURIComponent;
+function backUrl(cb: DeviceCallback, tag: string): string {
+  const q = new URLSearchParams({ printed: tag });
+  if (cb.receiptPrintId) q.set("rp", cb.receiptPrintId);
+  if (cb.drawerOperationId) q.set("dop", cb.drawerOperationId);
+  return `${window.location.origin}${cb.path}?${q.toString()}`;
+}
+
+/**
+ * The URL that opens the maker's app and prints `job` (`paperMm` 58 or 80); with `drawer`, the drawer opens before
+ * the receipt prints.
+ */
 export function deviceLink(
   connection: DeviceConnection,
   job: RenderedJob,
   paperMm: number,
+  opts: { callback?: DeviceCallback; drawer?: DrawerPin } = {},
 ): string {
+  const cb = opts.callback ?? { path: window.location.pathname };
+  const back = (tag: string) => backUrl(cb, tag);
   switch (connection) {
     case "star_passprnt":
       return (
         `starpassprnt://v1/print/nopreview?back=${e(back("star"))}` +
-        `&pdf=${e(toBase64(receiptPdf(job)))}&size=${String(job.widthDots)}&cut=partial&popup=disable`
+        `&pdf=${e(toBase64(receiptPdf(job)))}&size=${String(job.widthDots)}&cut=partial&popup=disable` +
+        (opts.drawer ? "&drawer=ahead" : "&drawer=off")
       );
     case "sii_agent":
       return (
         `siiprintagent://1.0/print?CallbackSuccess=${e(back("sii-ok"))}&CallbackFail=${e(back("sii-fail"))}` +
         `&Format=pdf&Data=${e(toBase64(receiptPdf(job)))}&BtKeepConnect=always&ErrorDialog=yes&SelectOnError=yes` +
-        `&PaperWidth=${String(paperMm)}&FitToWidth=yes&CutType=partial`
+        `&PaperWidth=${String(paperMm)}&FitToWidth=yes&CutType=partial&Drawer=${opts.drawer ? "yes" : "no"}`
       );
     case "epson_tmassistant":
       return (
         `tmprintassistant://tmprintassistant.epson.com/print?ver=1&data-type=eposprintxml` +
-        `&data=${e(receiptEposXml(job))}&success=${e(back("epson-ok"))}`
+        `&data=${e(receiptEposXml(job, opts.drawer))}&success=${e(back("epson-ok"))}`
       );
     case "rawbt":
-      return `intent:base64,${toBase64(receiptEscPos(job))}#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;`;
+      return `intent:base64,${toBase64(receiptEscPos(job, opts.drawer))}#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;`;
+  }
+}
+
+/** Opens only the drawer through the maker's app (nothing printed). SII's agent cannot: it always prints a PDF. */
+export function deviceDrawerLink(
+  connection: DeviceConnection,
+  pin: DrawerPin,
+  callback: DeviceCallback,
+): string | null {
+  const back = (tag: string) => backUrl(callback, tag);
+  switch (connection) {
+    case "star_passprnt":
+      return `starpassprnt://v1/print/nopreview?back=${e(back("star"))}&drawer=ahead&popup=disable`;
+    case "epson_tmassistant":
+      return (
+        `tmprintassistant://tmprintassistant.epson.com/print?ver=1&data-type=eposprintxml` +
+        `&data=${e(`<epos-print xmlns="http://www.epson-pos.com/schemas/2011/03/epos-print">${eposPulse(pin)}</epos-print>`)}` +
+        `&success=${e(back("epson-ok"))}`
+      );
+    case "rawbt":
+      return `intent:base64,${toBase64(drawerBytes(pin))}#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;`;
+    case "sii_agent":
+      return null;
   }
 }
 
@@ -155,12 +188,18 @@ export function openDeviceLink(url: string): void {
 export interface DeviceResult {
   ok: boolean;
   message: string | null;
+  receiptPrintId: string | null;
+  drawerOperationId: string | null;
 }
 
 export function readDeviceResult(): DeviceResult | null {
   const href = window.location.href;
   const tag = /[?&]printed=([a-z-]+)/.exec(href)?.[1];
   if (!tag) return null;
+  const uuidParam = (name: string) => {
+    const v = new RegExp(`[?&]${name}=([0-9a-f-]{36})(?:[&#]|$)`, "i").exec(href)?.[1];
+    return v ?? null;
+  };
   const param = (name: string) => {
     const m = new RegExp(`[?&]${name}=([^&#?]*)`, "i").exec(href)?.[1];
     if (m === undefined) return null;
@@ -170,12 +209,13 @@ export function readDeviceResult(): DeviceResult | null {
       return m;
     }
   };
-  // Leave a clean address: reloading must not show the result again.
-  window.history.replaceState(null, "", pageUrl());
+  const ids = { receiptPrintId: uuidParam("rp"), drawerOperationId: uuidParam("dop") };
+  // Leave a clean address: reloading must not show (or report) the result again.
+  window.history.replaceState(null, "", `${window.location.origin}${window.location.pathname}`);
   if (tag === "star") {
     const code = param("passprnt_code");
-    return { ok: code === "0", message: code === "0" ? null : param("passprnt_message") };
+    return { ok: code === "0", message: code === "0" ? null : param("passprnt_message"), ...ids };
   }
-  if (tag === "sii-fail") return { ok: false, message: param("Message") ?? param("Code") };
-  return { ok: true, message: null };
+  if (tag === "sii-fail") return { ok: false, message: param("Message") ?? param("Code"), ...ids };
+  return { ok: true, message: null, ...ids };
 }

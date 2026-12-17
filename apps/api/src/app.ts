@@ -21,6 +21,7 @@ import { orderRoutes } from "./modules/orders/http/routes.js";
 import { paymentRoutes } from "./modules/payments/http/routes.js";
 import { platformRoutes } from "./modules/platform-admin/http/routes.js";
 import { demoDataRoutes } from "./modules/demo-data/http/routes.js";
+import { hardwareRoutes } from "./modules/printing/http/hardware-routes.js";
 import { cloudPrintRoutes, printingRoutes } from "./modules/printing/http/routes.js";
 import { customerPreviewRoutes, qrOrderingRoutes } from "./modules/qr-ordering/http/routes.js";
 import { storefrontMediaRoutes, storefrontRoutes } from "./modules/storefront/http/routes.js";
@@ -136,6 +137,7 @@ export function createApp(
   // Kitchen progress on an online order's ticket drives that order's status (injected: no kitchen -> online-orders import).
   api.use(kitchenRoutes(deps, { afterOnlineTicketChange: syncOnlineOrderFromKitchen }));
   api.use(paymentRoutes(deps));
+  api.use(hardwareRoutes(deps));
   api.use(onlineOrderStaffRoutes(deps));
   // Restaurant staff management (owners): invitations, roles, branches, access, reset links.
   api.use(staffRoutes(deps));

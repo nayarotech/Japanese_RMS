@@ -19,6 +19,7 @@ import { ApiError, errorKey, newIdempotencyKey, staffApi } from "../../../../../
 import { formatYen, pickSnapshotName, ratePercent } from "../../../../../lib/format";
 import { useRealtime } from "../../../../../lib/realtime";
 import { OptionLines } from "../../../../../components/OptionLines";
+import { SaleHardwarePanel } from "../../../../../features/hardware/SaleHardwarePanel";
 
 const KEYS = ["7", "8", "9", "4", "5", "6", "1", "2", "3", "C", "0", "00"] as const;
 const MAX_DIGITS = 8;
@@ -254,12 +255,20 @@ export default function CheckoutPage() {
           <p className="text-[28px] font-bold">
             {t("checkout.changeDue", { amount: formatYen(done.changeYen, locale) })}
           </p>
+          {/* Registered terminal: drawer + automatic receipt (the payment is already complete). */}
+          <SaleHardwarePanel hardware={done.hardware} receiptId={done.receiptId} />
           <div className="mt-5 grid grid-cols-2 gap-2">
             <Button
               className="h-12"
-              onClick={() => router.push(`/receipts/${done.receiptId}?print=1`)}
+              onClick={() =>
+                router.push(
+                  done.hardware
+                    ? `/receipts/${done.receiptId}`
+                    : `/receipts/${done.receiptId}?print=1`,
+                )
+              }
             >
-              {t("checkout.printReceipt")}
+              {done.hardware ? t("hardware.openReceipt") : t("checkout.printReceipt")}
             </Button>
             <Button variant="dark" className="h-12" onClick={() => router.push("/tables")}>
               {t("checkout.backToTables")}

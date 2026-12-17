@@ -15,6 +15,7 @@ import type { StaffContext } from "../../../shared/types/access-context.js";
 import { type Permission, requirePermission } from "../../authorization/index.js";
 import { type FeatureKey, requireFeature, resolveEntitlements } from "../../entitlements/index.js";
 import { staff } from "../../identity/http/middleware.js";
+import { hardwareAfterPayment } from "../../printing/hardware.js";
 import {
   CANCELLATION_REASONS,
   REJECTION_REASONS,
@@ -269,7 +270,22 @@ export function onlineOrderStaffRoutes(deps: AppDeps): Router {
       ),
     );
     if (result.replayed) res.setHeader("Idempotent-Replayed", "true");
-    res.status(result.status).json(result.body);
+    // Cash taken in this handover goes into this terminal's drawer (after commit; never affects the handover).
+    const hardware =
+      body.amountReceivedYen !== undefined && result.body.payment
+        ? await hardwareAfterPayment(
+            deps.db,
+            ctx,
+            req.header("x-terminal-key"),
+            result.body.payment.paymentId,
+            (err) => {
+              deps.logger.warn({ err }, "cash drawer request after pickup failed");
+            },
+            // Online orders issue no receipt: only a drawer that opens without printing can be used.
+            { hasReceipt: false },
+          )
+        : undefined;
+    res.status(result.status).json(hardware ? { ...result.body, hardware } : result.body);
   });
 
   r.post("/online-orders/:id/payments/cash", async (req, res) => {
@@ -285,7 +301,19 @@ export function onlineOrderStaffRoutes(deps: AppDeps): Router {
       ),
     );
     if (result.replayed) res.setHeader("Idempotent-Replayed", "true");
-    res.status(result.status).json(result.body);
+    const hardware = result.body.payment
+      ? await hardwareAfterPayment(
+          deps.db,
+          ctx,
+          req.header("x-terminal-key"),
+          result.body.payment.paymentId,
+          (err) => {
+            deps.logger.warn({ err }, "cash drawer request after online payment failed");
+          },
+          { hasReceipt: false },
+        )
+      : undefined;
+    res.status(result.status).json(hardware ? { ...result.body, hardware } : result.body);
   });
 
   return r;

@@ -931,23 +931,81 @@ export interface PrinterTokensTable {
   issued_at: Generated<Date>;
   revoked_at: NullableTimestamp;
 }
-export type PrintJobStatus = "queued" | "sent" | "printed" | "failed";
+export type PrintJobStatus = "queued" | "sent" | "printed" | "failed" | "unknown";
 export interface PrintJobsTable {
   id: Generated<string>;
   tenant_id: string;
   location_id: string;
   printer_id: string;
-  kind: "receipt" | "test";
+  kind: "receipt" | "test" | "drawer";
   receipt_id: string | null;
+  receipt_print_id: string | null;
+  drawer_pin: "pin2" | "pin5" | null;
   status: Generated<PrintJobStatus>;
-  width_dots: number;
-  height_dots: number;
-  raster: Buffer;
+  width_dots: number | null;
+  height_dots: number | null;
+  raster: Buffer | null;
   error: string | null;
   created_by: string | null;
   created_at: Generated<Date>;
   sent_at: NullableTimestamp;
   finished_at: NullableTimestamp;
+}
+export type HardwareOpState = "queued" | "processing" | "sent" | "confirmed" | "failed" | "unknown";
+export interface PosTerminalsTable {
+  id: Generated<string>;
+  tenant_id: string;
+  location_id: string;
+  name: string;
+  secret_hash: Buffer;
+  receipt_printer_id: string | null;
+  auto_print: Generated<boolean>;
+  auto_drawer: Generated<boolean>;
+  drawer_connection: Generated<"none" | "printer">;
+  drawer_pin: Generated<"pin2" | "pin5">;
+  refund_drawer: Generated<boolean>;
+  version: Generated<number>;
+  last_seen_at: NullableTimestamp;
+  revoked_at: NullableTimestamp;
+  created_by: string | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+export interface DrawerOperationsTable {
+  id: Generated<string>;
+  tenant_id: string;
+  location_id: string;
+  terminal_id: string;
+  printer_id: string | null;
+  reason: "sale" | "manual" | "refund" | "test" | "recovery";
+  payment_id: string | null;
+  recovery_of: string | null;
+  channel: "cloud" | "device_app" | "serial";
+  pin: "pin2" | "pin5";
+  state: Generated<HardwareOpState>;
+  print_job_id: string | null;
+  note: string | null;
+  error: string | null;
+  requested_by: string | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+export interface ReceiptPrintsTable {
+  id: Generated<string>;
+  tenant_id: string;
+  location_id: string;
+  receipt_id: string;
+  kind: "original" | "reprint";
+  copy_no: number;
+  auto: Generated<boolean>;
+  channel: "cloud" | "device_app" | "serial" | "dialog";
+  terminal_id: string | null;
+  printer_id: string | null;
+  state: Generated<HardwareOpState>;
+  error: string | null;
+  requested_by: string | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
 }
 export interface Database {
   brands: BrandsTable;
@@ -984,6 +1042,9 @@ export interface Database {
   printers: PrintersTable;
   printer_tokens: PrinterTokensTable;
   print_jobs: PrintJobsTable;
+  pos_terminals: PosTerminalsTable;
+  drawer_operations: DrawerOperationsTable;
+  receipt_prints: ReceiptPrintsTable;
   menu_plans: MenuPlansTable;
   menu_plan_items: MenuPlanItemsTable;
   table_session_plans: TableSessionPlansTable;

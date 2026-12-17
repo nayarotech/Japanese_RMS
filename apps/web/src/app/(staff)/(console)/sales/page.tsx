@@ -8,6 +8,7 @@
  */
 import type { DailySalesViewDto, RealtimeEvent } from "@restaurant-platform/contracts";
 import { useLocale, useTranslations } from "next-intl";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { LangToggle } from "../../../../components/LangToggle";
@@ -124,6 +125,14 @@ function SalesScreen() {
           </span>
         }
       >
+        {can("receipts.view") && (
+          <Link
+            href="/sales/receipts"
+            className="no-print text-[14px] font-semibold underline underline-offset-4"
+          >
+            {t("receipt.history")}
+          </Link>
+        )}
         <LangToggle />
       </PageHeader>
 

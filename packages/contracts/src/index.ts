@@ -552,6 +552,11 @@ export interface CheckoutResultDto {
   amountDueYen: number;
   amountReceivedYen: number;
   changeYen: number;
+  /**
+   * What the POS terminal that took the payment should do with its hardware (absent when the request came from a
+   * device that is not a registered terminal). Hardware never affects the payment: it is already committed.
+   */
+  hardware?: PaymentHardwareDto;
 }
 
 export interface ReceiptDto {
@@ -589,6 +594,8 @@ export interface ReceiptDto {
     pricesIncludeTax: boolean;
     payment: { method: "cash"; amountReceivedYen: number; changeYen: number };
   };
+  /** Every time this receipt was printed, oldest first (the first non-failed one is the original). */
+  prints?: ReceiptPrintDto[];
 }
 
 export interface AdminTableDto {
@@ -1301,6 +1308,8 @@ export interface DailySalesViewDto {
  * - `epson_tmassistant`: Epson TM Print Assistant app (iPad / Android).
  * - `sii_agent`: SII URL Print Agent app (iPad / Android), Seiko printers.
  * - `rawbt`: RawBT app (Android only), any ESC/POS Bluetooth printer.
+ * - `escpos_serial`: ESC/POS over Web Serial (Chrome / Edge on a Windows, macOS or Linux PC): USB printers set to a
+ *   virtual COM port, RS-232 printers, Bluetooth SPP printers paired as a COM port.
  * - `browser`: the device's own print dialog / driver.
  */
 export type PrinterConnection =
@@ -1310,8 +1319,9 @@ export type PrinterConnection =
   | "epson_tmassistant"
   | "sii_agent"
   | "rawbt"
+  | "escpos_serial"
   | "browser";
-export type PrinterBrand = "epson" | "star" | "seiko" | "other";
+export type PrinterBrand = "epson" | "star" | "seiko" | "citizen" | "bixolon" | "other";
 
 /** Cloud connections: the printer polls our server, gets a secret URL and print jobs. */
 export function isCloudConnection(c: PrinterConnection | undefined): boolean {
@@ -1447,6 +1457,50 @@ export const PRINTER_MODELS: readonly PrinterModel[] = [
     connection: "sii_agent",
     paperMm,
   })),
+  // Citizen and Bixolon: ESC/POS-compatible printers, from an Android tablet (RawBT) or a PC browser (Web Serial).
+  ...(
+    [
+      ["citizen_ct_s310ii", "CT-S310II", [80, 58]],
+      ["citizen_ct_e351", "CT-E351", [80, 58]],
+      ["citizen_ct_s4500", "CT-S4500", [80]],
+      ["citizen_cmp_30ii", "CMP-30II", [58]],
+    ] as const
+  ).flatMap(([code, name, paperMm]): PrinterModel[] => [
+    { code: `${code}_rawbt`, brand: "citizen", name, connection: "rawbt", paperMm },
+    { code: `${code}_serial`, brand: "citizen", name, connection: "escpos_serial", paperMm },
+  ]),
+  ...(
+    [
+      ["bixolon_srp_350iii", "SRP-350III", [80]],
+      ["bixolon_srp_330ii", "SRP-330II", [80]],
+      ["bixolon_srp_q300", "SRP-Q300", [80]],
+      ["bixolon_spp_r200iii", "SPP-R200III", [58]],
+    ] as const
+  ).flatMap(([code, name, paperMm]): PrinterModel[] => [
+    { code: `${code}_rawbt`, brand: "bixolon", name, connection: "rawbt", paperMm },
+    { code: `${code}_serial`, brand: "bixolon", name, connection: "escpos_serial", paperMm },
+  ]),
+  // Epson TM printers on a PC, USB set to a virtual COM port (Epson TM Virtual Port Driver) or RS-232.
+  ...(
+    [
+      ["epson_tm_t20iii_serial", "TM-T20III", [80, 58]],
+      ["epson_tm_m30iii_serial", "TM-m30III", [80, 58]],
+      ["epson_tm_t88vii_serial", "TM-T88VII", [80, 58]],
+    ] as const
+  ).map(([code, name, paperMm]): PrinterModel => ({
+    code,
+    brand: "epson",
+    name,
+    connection: "escpos_serial",
+    paperMm,
+  })),
+  {
+    code: "other_escpos_serial",
+    brand: "other",
+    name: "ESC/POS receipt printer (PC, USB / serial)",
+    connection: "escpos_serial",
+    paperMm: [80, 58],
+  },
   {
     code: "other_rawbt",
     brand: "other",
@@ -1486,7 +1540,11 @@ export interface PrinterInputDto {
   paperMm: number;
   isDefault?: boolean;
 }
-export type PrintJobStatus = "queued" | "sent" | "printed" | "failed";
+/**
+ * `unknown`: handed to the printer but never confirmed (the printer went silent). Never re-sent automatically when it
+ * could open a cash drawer; a receipt can be printed again from the receipt screen.
+ */
+export type PrintJobStatus = "queued" | "sent" | "printed" | "failed" | "unknown";
 export interface PrintJobDto {
   id: string;
   status: PrintJobStatus;
@@ -1496,7 +1554,276 @@ export interface PrintJobDto {
 export interface PrintJobInputDto {
   kind: "receipt" | "test";
   receiptId?: string | null;
+  /** The receipt print record (POST /receipts/:id/prints) this job prints; required with `receiptId`. */
+  receiptPrintId?: string | null;
   widthDots: number;
   heightDots: number;
   rasterDeflateBase64: string;
+}
+
+// ---------------------------------------------------------------- POS hardware (terminals, cash drawer, receipt prints)
+
+/**
+ * The life of one hardware operation (a cash drawer opening or a receipt print). Only `confirmed` means the device
+ * itself reported success, and even then it means "the printer executed the drawer command", never "the drawer is
+ * open": no supported printer reports that reliably.
+ * - queued: recorded, not yet handed to anything.
+ * - processing: this device is handing it to the printer or the maker's app.
+ * - sent: handed over (the printer collected it, the app was opened, the bytes were written); no result yet.
+ * - confirmed / failed: the printer or the maker's app reported the result.
+ * - unknown: handed over but no result ever came back. Never retried automatically for a drawer.
+ */
+export type HardwareOpState = "queued" | "processing" | "sent" | "confirmed" | "failed" | "unknown";
+
+/** How the terminal reaches its printer (decides what can be confirmed and whether a tap is needed). */
+export type HardwareChannel = "cloud" | "device_app" | "serial" | "dialog";
+
+export type DrawerPin = "pin2" | "pin5";
+/** `printer`: the drawer is plugged into the receipt printer's drawer-kick (DK) port. */
+export type DrawerConnection = "none" | "printer";
+export type DrawerReason = "sale" | "manual" | "refund" | "test" | "recovery";
+
+export function channelOf(connection: PrinterConnection | undefined): HardwareChannel {
+  if (connection === "epson_sdp" || connection === "star_cloudprnt") return "cloud";
+  if (connection === "escpos_serial") return "serial";
+  if (connection === undefined || connection === "browser") return "dialog";
+  return "device_app";
+}
+
+/**
+ * What a connection can do with a drawer on the printer's DK port, from the maker's documentation:
+ * - Epson ePOS-Print XML `<pulse drawer="drawer_1|drawer_2">` (Server Direct Print, TM Print Assistant).
+ * - Star CloudPRNT `X-Star-CashDrawer: start` on the job; PassPRNT `drawer=ahead` (also without printing).
+ * - SII URL Print Agent `Drawer=yes` (only together with printing a PDF).
+ * - ESC/POS `ESC p m t1 t2` (RawBT, Web Serial).
+ * `drawerOnly`: the drawer can be opened without printing anything. `pins`: selectable DK pins.
+ */
+export interface ConnectionCapabilities {
+  drawer: boolean;
+  drawerOnly: boolean;
+  pins: readonly DrawerPin[];
+  /** The printer reports each job's result back (only then can anything be `confirmed`). */
+  confirmsResult: boolean;
+  /** Prints and opens the drawer without anyone tapping (a maker's app can only be opened from a tap). */
+  unattended: boolean;
+}
+
+/**
+ * Models for which no drawer can be set up, whatever their connection could carry. A model is listed when the
+ * official sources read for this work do NOT document a cash drawer kick-out (DK) connector or drawer control for it
+ * (docs/hardware/02 lists the sources). This is "not documented, so blocked", never "proven absent": nothing here is
+ * inferred from a form factor. A model leaves this set only when its manual documents a DK connector AND a physical
+ * test (docs/hardware/06) passes.
+ *
+ * Not listed: the Star TSP650II. Star's CloudPRNT protocol guide lists `X-Star-CashDrawer` for the IFBD-HI01X/HI02X
+ * interface from firmware 1.1.0, the interface the TSP650II uses for CloudPRNT (docs/hardware/02).
+ */
+export const MODELS_WITHOUT_DRAWER_PORT: ReadonlySet<string> = new Set([
+  "epson_tm_p20ii_app",
+  "epson_tm_p80ii_app",
+  "star_sm_s230i_app",
+  "star_sm_l200_app",
+  "star_sm_l300_app",
+  "sii_mp_b20",
+  "sii_mp_b30",
+  "citizen_cmp_30ii_rawbt",
+  "citizen_cmp_30ii_serial",
+  "bixolon_spp_r200iii_rawbt",
+  "bixolon_spp_r200iii_serial",
+]);
+
+export function printerCapabilities(modelCode: string | null | undefined): ConnectionCapabilities {
+  const model = modelCode ? PRINTER_MODELS.find((m) => m.code === modelCode) : undefined;
+  const caps = connectionCapabilities(model ? model.connection : undefined);
+  if (model && MODELS_WITHOUT_DRAWER_PORT.has(model.code))
+    return { ...caps, drawer: false, drawerOnly: false, pins: [] };
+  return caps;
+}
+
+export function connectionCapabilities(c: PrinterConnection | undefined): ConnectionCapabilities {
+  switch (c) {
+    case "epson_sdp":
+      return {
+        drawer: true,
+        drawerOnly: true,
+        pins: ["pin2", "pin5"],
+        confirmsResult: true,
+        unattended: true,
+      };
+    case "star_cloudprnt":
+      return {
+        drawer: true,
+        drawerOnly: true,
+        pins: ["pin2"],
+        confirmsResult: true,
+        unattended: true,
+      };
+    case "epson_tmassistant":
+      return {
+        drawer: true,
+        drawerOnly: true,
+        pins: ["pin2", "pin5"],
+        confirmsResult: true,
+        unattended: false,
+      };
+    case "star_passprnt":
+      return {
+        drawer: true,
+        drawerOnly: true,
+        pins: ["pin2"],
+        confirmsResult: true,
+        unattended: false,
+      };
+    case "sii_agent":
+      return {
+        drawer: true,
+        drawerOnly: false,
+        pins: ["pin2"],
+        confirmsResult: true,
+        unattended: false,
+      };
+    case "rawbt":
+      return {
+        drawer: true,
+        drawerOnly: true,
+        pins: ["pin2", "pin5"],
+        confirmsResult: false,
+        unattended: false,
+      };
+    case "escpos_serial":
+      return {
+        drawer: true,
+        drawerOnly: true,
+        pins: ["pin2", "pin5"],
+        confirmsResult: false,
+        unattended: true,
+      };
+    case "browser":
+    case undefined:
+    default:
+      return {
+        drawer: false,
+        drawerOnly: false,
+        pins: [],
+        confirmsResult: false,
+        unattended: false,
+      };
+  }
+}
+
+export interface PosTerminalSettingsDto {
+  /** The receipt printer this terminal prints on (one of the branch's printers), or null: the branch default. */
+  receiptPrinterId: string | null;
+  autoPrint: boolean;
+  autoDrawer: boolean;
+  drawerConnection: DrawerConnection;
+  drawerPin: DrawerPin;
+  /** Authorized staff may open the drawer for a refund from this terminal. */
+  refundDrawer: boolean;
+}
+
+export interface PosTerminalDto extends PosTerminalSettingsDto {
+  id: string;
+  name: string;
+  version: number;
+  lastSeenAt: string | null;
+  createdAt: string;
+}
+
+export interface PosTerminalsResponse {
+  terminals: PosTerminalDto[];
+}
+
+/** Created or re-paired: the secret is shown once and kept only on this device. */
+export interface PosTerminalCredentialDto {
+  id: string;
+  secret: string;
+}
+
+export interface DrawerOperationDto {
+  id: string;
+  terminalId: string;
+  printerId: string | null;
+  reason: DrawerReason;
+  paymentId: string | null;
+  channel: HardwareChannel;
+  state: HardwareOpState;
+  pin: DrawerPin;
+  error: string | null;
+  createdAt: string;
+  requestedBy: string | null;
+}
+
+/** This device as a terminal: its settings, its printer and its recent drawer operations (diagnostics). */
+export interface CurrentTerminalResponse {
+  terminal: PosTerminalDto;
+  printer: PrinterDto | null;
+  recentDrawerOperations: DrawerOperationDto[];
+  permissions: { canOpenDrawer: boolean; canManage: boolean };
+}
+
+/**
+ * Hardware plan returned with a payment. `drawer` is the sale's single drawer operation (created at most once per
+ * payment, whatever the retries); `drawerSkipped` says why there is none.
+ */
+export interface PaymentHardwareDto {
+  terminalId: string;
+  drawer: DrawerOperationDto | null;
+  drawerSkipped:
+    | null
+    | "no_cash"
+    | "auto_off"
+    | "no_drawer"
+    | "no_printer"
+    | "unsupported"
+    /** The payment is older than the sale-drawer window (a late replay): a drawer never opens long after a sale. */
+    | "stale"
+    /** The hardware step itself failed (the payment stands): staff open the drawer by hand if needed. */
+    | "error";
+  autoPrint: boolean;
+}
+
+export type ReceiptPrintKind = "original" | "reprint";
+
+export interface ReceiptPrintDto {
+  id: string;
+  receiptId: string;
+  kind: ReceiptPrintKind;
+  /** 0 for the original; 1, 2, … for each reprint. */
+  copyNo: number;
+  channel: HardwareChannel;
+  state: HardwareOpState;
+  auto: boolean;
+  printerId: string | null;
+  error: string | null;
+  createdAt: string;
+}
+
+export interface ReceiptPrintInputDto {
+  channel: HardwareChannel;
+  printerId?: string | null;
+  /** The automatic print right after payment (at most one per receipt). */
+  auto?: boolean;
+}
+
+export interface ReceiptHistoryItemDto {
+  id: string;
+  receiptNo: number;
+  issuedAt: string;
+  tableName: string;
+  totalYen: number;
+  paymentMethod: "cash";
+  printCount: number;
+  lastPrintState: HardwareOpState | null;
+}
+
+export interface ReceiptHistoryResponse {
+  receipts: ReceiptHistoryItemDto[];
+  nextCursor: string | null;
+}
+
+/** What a device reports after handing an operation to a maker's app or a serial port. */
+export interface HardwareReportDto {
+  state: "sent" | "confirmed" | "failed" | "unknown";
+  error?: string | null;
 }

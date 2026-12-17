@@ -18,6 +18,11 @@ export class ApiError extends Error {
 
 export interface ApiClient {
   setCsrf(token: string | null): void;
+  /**
+   * The registered POS terminal key of this device (`<id>.<secret>`, kept in this device's storage), sent as
+   * `X-Terminal-Key` with every request of this client so the server knows which register is acting.
+   */
+  setTerminalKey(key: string | null): void;
   get<T>(path: string): Promise<T>;
   send<T>(
     method: "POST" | "PATCH" | "PUT" | "DELETE",
@@ -43,6 +48,7 @@ export function newIdempotencyKey(): string {
 
 export function createApiClient(): ApiClient {
   let csrf: string | null = null;
+  let terminalKey: string | null = null;
 
   async function request<T>(
     method: string,
@@ -54,6 +60,7 @@ export function createApiClient(): ApiClient {
     if (body !== undefined) headers["Content-Type"] = "application/json";
     if (method !== "GET" && csrf) headers["X-CSRF-Token"] = csrf;
     if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
+    if (terminalKey) headers["X-Terminal-Key"] = terminalKey;
     let res: Response;
     try {
       res = await fetch(`/api/v1${path}`, {
@@ -93,6 +100,7 @@ export function createApiClient(): ApiClient {
       xhr.setRequestHeader("Accept", "application/json");
       xhr.setRequestHeader("Content-Type", contentType);
       if (csrf) xhr.setRequestHeader("X-CSRF-Token", csrf);
+      if (terminalKey) xhr.setRequestHeader("X-Terminal-Key", terminalKey);
       xhr.upload.onprogress = (e) => {
         if (e.lengthComputable && onProgress) onProgress(e.loaded / e.total);
       };
@@ -127,6 +135,9 @@ export function createApiClient(): ApiClient {
   return {
     setCsrf: (t) => {
       csrf = t;
+    },
+    setTerminalKey: (k) => {
+      terminalKey = k;
     },
     get: (path) => request("GET", path),
     send: (method, path, body, opts) => request(method, path, body ?? {}, opts?.idempotencyKey),

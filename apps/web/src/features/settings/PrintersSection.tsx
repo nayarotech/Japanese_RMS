@@ -26,10 +26,13 @@ import {
   openDeviceLink,
   readDeviceResult,
 } from "../receipt/device";
+import { troubleKey } from "../hardware/browser";
+import { receiptBytes } from "../hardware/escpos";
+import { SerialError, writeBytes } from "../hardware/serial";
 import { renderTestPage } from "../receipt/render";
 import { INPUT, Section } from "./common";
 
-const BRANDS: PrinterBrand[] = ["epson", "star", "seiko", "other"];
+const BRANDS: PrinterBrand[] = ["epson", "star", "seiko", "citizen", "bixolon", "other"];
 
 /** The maker apps a device connection prints through (free; App Store / Google Play). */
 const APPS: Record<DeviceConnection, { ios: string | null; android: string }> = {
@@ -100,6 +103,23 @@ export function PrintersSection({ canManage }: { canManage: boolean }) {
 
   async function test(p: PrinterDto) {
     const conn = modelOf(p.model)?.connection;
+    if (conn === "escpos_serial") {
+      // USB / serial printer on this computer: the port chosen in Settings → Hardware (Chrome / Edge).
+      setTesting(p.id);
+      try {
+        const job = await renderTestPage((k, v) => tc(k, v), p.name, p.paperMm);
+        await writeBytes(receiptBytes(job));
+        setNotice({ tone: "info", text: tc("hardware.receiptStates.sent") });
+      } catch (err) {
+        setNotice({
+          tone: "error",
+          text: tc(troubleKey(err instanceof SerialError ? `serial_${err.code}` : "render_failed")),
+        });
+      } finally {
+        setTesting(null);
+      }
+      return;
+    }
     if (isDeviceConnection(conn)) {
       try {
         const job = await renderTestPage((k, v) => tc(k, v), p.name, p.paperMm);
@@ -155,6 +175,7 @@ export function PrintersSection({ canManage }: { canManage: boolean }) {
             const m = modelOf(p.model);
             const cloud = isCloudConnection(m?.connection);
             const viaApp = isDeviceConnection(m?.connection);
+            const serial = m?.connection === "escpos_serial";
             return (
               <li
                 key={p.id}
@@ -177,13 +198,15 @@ export function PrintersSection({ canManage }: { canManage: boolean }) {
                     {m ? `${t(`brands.${m.brand}`)} ${m.name}` : p.model} · {p.paperMm}mm ·{" "}
                     {viaApp
                       ? t(`apps.${m.connection}`)
-                      : !cloud
-                        ? t("viaDialog")
-                        : p.online
-                          ? t("online")
-                          : p.lastSeenAt
-                            ? t("offlineSince", { time: new Date(p.lastSeenAt).toLocaleString() })
-                            : t("neverConnected")}
+                      : serial
+                        ? t("viaSerial")
+                        : !cloud
+                          ? t("viaDialog")
+                          : p.online
+                            ? t("online")
+                            : p.lastSeenAt
+                              ? t("offlineSince", { time: new Date(p.lastSeenAt).toLocaleString() })
+                              : t("neverConnected")}
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
@@ -192,7 +215,7 @@ export function PrintersSection({ canManage }: { canManage: boolean }) {
                       {t("setup")}
                     </Button>
                   )}
-                  {(cloud || viaApp) && (
+                  {(cloud || viaApp || serial) && (
                     <Button
                       className="h-9 px-3 text-[13px]"
                       disabled={testing !== null}

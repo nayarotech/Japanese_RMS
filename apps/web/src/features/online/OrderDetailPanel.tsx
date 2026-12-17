@@ -3,7 +3,11 @@
  * Online order detail (staff). Shows lines with notes, money, fulfilment and payment state, history, and the actions
  * allowed for the current status. Customer contact data is fetched separately, on demand (audited server-side).
  */
-import type { OnlineOrderContactDto, OnlineOrderDetailDto } from "@restaurant-platform/contracts";
+import type {
+  OnlineOrderContactDto,
+  OnlineOrderDetailDto,
+  PaymentHardwareDto,
+} from "@restaurant-platform/contracts";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 import { Banner, Button, CloseButton, Spinner } from "../../components/ui";
@@ -15,6 +19,7 @@ import {
   pickSnapshotName,
   ratePercent,
 } from "../../lib/format";
+import { SaleHardwarePanel } from "../hardware/SaleHardwarePanel";
 import { useStaff } from "../staff/StaffProvider";
 import {
   CANCELLATION_REASONS,
@@ -49,6 +54,8 @@ export function OrderDetailPanel({
   const [cash, setCash] = useState<number | null>(null);
   const [dialog, setDialog] = useState<"reject" | "cancel" | null>(null);
   const [payKey, setPayKey] = useState(newIdempotencyKey);
+  /** This register's cash drawer plan after a cash payment here (same workflow as the table checkout). */
+  const [hardware, setHardware] = useState<PaymentHardwareDto | null>(null);
 
   const load = useCallback(() => {
     staffApi
@@ -60,18 +67,20 @@ export function OrderDetailPanel({
   useEffect(() => {
     setContact(null);
     setCash(null);
+    setHardware(null);
   }, [id]);
 
   async function act(path: string, body: object = {}, idempotent = false) {
     setBusy(true);
     setError(null);
     try {
-      await staffApi.send(
+      const res = await staffApi.send<{ hardware?: PaymentHardwareDto } | null>(
         "POST",
         `/online-orders/${id}/${path}`,
         body,
         idempotent ? { idempotencyKey: payKey } : {},
       );
+      if (res?.hardware) setHardware(res.hardware);
       if (idempotent) setPayKey(newIdempotencyKey());
       setCash(null);
       onChanged();
@@ -262,6 +271,10 @@ export function OrderDetailPanel({
 
         {/* ---- actions ---- */}
         <section className="space-y-2">
+          {/* Cash just taken on this register: its drawer (online orders print no receipt). */}
+          {hardware && (
+            <SaleHardwarePanel hardware={hardware} receiptId={null} callbackPath="/online" />
+          )}
           {s === "pending_acceptance" && can("online_orders.manage") && (
             <div className="grid grid-cols-2 gap-2">
               <Button className="h-12" disabled={busy} onClick={() => setDialog("reject")}>

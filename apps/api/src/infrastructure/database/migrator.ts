@@ -19,9 +19,10 @@ import * as menuOptions from "./migrations/2026120801_menu_options.js";
 import * as plansStaffCall from "./migrations/2026120901_plans_staff_call.js";
 import * as itemTakeoutDelete from "./migrations/2026121001_menu_item_takeout_delete.js";
 import * as printers from "./migrations/2026121002_printers.js";
+import * as posHardware from "./migrations/2026121601_pos_hardware.js";
 
 /** Static provider: migrations are bundled with the build (no filesystem scanning at runtime). */
-class StaticMigrationProvider implements MigrationProvider {
+export class StaticMigrationProvider implements MigrationProvider {
   getMigrations(): Promise<Record<string, Migration>> {
     return Promise.resolve({
       "2026112001_foundation": foundation,
@@ -42,6 +43,7 @@ class StaticMigrationProvider implements MigrationProvider {
       "2026120901_plans_staff_call": plansStaffCall,
       "2026121001_menu_item_takeout_delete": itemTakeoutDelete,
       "2026121002_printers": printers,
+      "2026121601_pos_hardware": posHardware,
     });
   }
 }

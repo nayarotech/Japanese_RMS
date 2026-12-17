@@ -18,6 +18,13 @@ import { newQrToken } from "../../infrastructure/security/tokens.js";
 import { Errors } from "../../shared/errors/app-error.js";
 import type { StaffContext } from "../../shared/types/access-context.js";
 import { recordAudit } from "../audit/index.js";
+import {
+  DRAWER_CONFIRM_WINDOW_MS,
+  DRAWER_JOB_EXPIRY_MS,
+  createReceiptPrint,
+  resolveTerminal,
+  syncFromJobs,
+} from "./hardware.js";
 
 /** A printer counts as online when it polled within this window (they poll every few seconds). */
 const ONLINE_WINDOW_MS = 60_000;
@@ -245,6 +252,8 @@ export async function createPrintJob(
   input: {
     kind: "receipt" | "test";
     receiptId?: string | null | undefined;
+    receiptPrintId?: string | null | undefined;
+    terminalKey?: string | undefined;
     widthDots: number;
     heightDots: number;
     rasterDeflateBase64: string;
@@ -274,7 +283,11 @@ export async function createPrintJob(
   }
   if (raster.length !== (input.widthDots / 8) * input.heightDots)
     throw Errors.validation({ rasterDeflateBase64: "size does not match width × height" });
+  let receiptPrintId: string | null = null;
+  if (input.kind === "receipt" && !input.receiptId)
+    throw Errors.validation({ receiptId: "required for a receipt" });
   if (input.receiptId) {
+    if (input.kind !== "receipt") throw Errors.validation({ receiptId: "only for a receipt" });
     const receipt = await tx
       .selectFrom("receipts")
       .select("id")
@@ -282,6 +295,43 @@ export async function createPrintJob(
       .where("location_id", "=", ctx.locationId)
       .executeTakeFirst();
     if (!receipt) throw Errors.notFound("receipt");
+    if (input.receiptPrintId) {
+      // The print record decided original/reprint before the image (with its mark) was drawn.
+      const rp = await tx
+        .selectFrom("receipt_prints")
+        .select(["id", "receipt_id", "channel", "printer_id", "state"])
+        .where("id", "=", input.receiptPrintId)
+        .where("location_id", "=", ctx.locationId)
+        .executeTakeFirst();
+      if (
+        !rp ||
+        rp.receipt_id !== input.receiptId ||
+        rp.channel !== "cloud" ||
+        rp.printer_id !== printerId ||
+        rp.state !== "queued"
+      )
+        throw Errors.conflict("receipt_print_mismatch", "That receipt print cannot take this job");
+      const taken = await tx
+        .selectFrom("print_jobs")
+        .select("id")
+        .where("receipt_print_id", "=", rp.id)
+        .executeTakeFirst();
+      if (taken)
+        throw Errors.conflict("receipt_print_mismatch", "That receipt print already has its job");
+      receiptPrintId = rp.id;
+    } else {
+      // Older clients: record the print here (the image has no reprint mark: they never asked).
+      const terminal = await resolveTerminal(tx, ctx, input.terminalKey);
+      receiptPrintId = (
+        await createReceiptPrint(
+          tx,
+          ctx,
+          input.receiptId,
+          { channel: "cloud", printerId },
+          terminal,
+        )
+      ).id;
+    }
   }
   const job = await tx
     .insertInto("print_jobs")
@@ -291,6 +341,8 @@ export async function createPrintJob(
       printer_id: printerId,
       kind: input.kind,
       receipt_id: input.receiptId ?? null,
+      receipt_print_id: receiptPrintId,
+      drawer_pin: null,
       width_dots: input.widthDots,
       height_dots: input.heightDots,
       raster,
@@ -302,6 +354,7 @@ export async function createPrintJob(
 }
 
 export async function getPrintJob(tx: Tx, locationId: string, jobId: string): Promise<PrintJobDto> {
+  await expireLocationJobs(tx, locationId);
   const job = await tx
     .selectFrom("print_jobs")
     .select(["id", "status", "error"])
@@ -347,11 +400,55 @@ export async function touchPrinter(
     .execute();
 }
 
-export interface QueuedJob {
-  id: string;
-  widthDots: number;
-  heightDots: number;
-  raster: Buffer;
+export type QueuedJob =
+  | { id: string; kind: "image"; widthDots: number; heightDots: number; raster: Buffer }
+  /** A cash drawer command only (nothing printed). */
+  | { id: string; kind: "drawer"; pin: "pin2" | "pin5" };
+
+/**
+ * Jobs that can no longer be delivered as intended. Never collected: failed (a drawer after 90 s, so it can never pop
+ * open long after the sale; a receipt after 10 minutes). Collected but never confirmed: unknown (a drawer after its
+ * confirmation window; a receipt at its expiry: it may have printed).
+ */
+async function expireJobs(tx: Tx, scope: { printerId?: string; locationId?: string }, now: Date) {
+  const t = now.getTime();
+  const base = () => {
+    let q = tx.updateTable("print_jobs");
+    if (scope.printerId) q = q.where("printer_id", "=", scope.printerId);
+    if (scope.locationId) q = q.where("location_id", "=", scope.locationId);
+    return q;
+  };
+  await base()
+    .set({ status: "failed", error: "not_collected", finished_at: now })
+    .where("status", "=", "queued")
+    .where((eb) =>
+      eb.or([
+        eb.and([
+          eb("kind", "=", "drawer"),
+          eb("created_at", "<", new Date(t - DRAWER_JOB_EXPIRY_MS)),
+        ]),
+        eb.and([eb("kind", "<>", "drawer"), eb("created_at", "<", new Date(t - JOB_EXPIRY_MS))]),
+      ]),
+    )
+    .execute();
+  await base()
+    .set({ status: "unknown", error: "no_confirmation", finished_at: now })
+    .where("status", "=", "sent")
+    .where((eb) =>
+      eb.or([
+        eb.and([
+          eb("kind", "=", "drawer"),
+          eb("sent_at", "<", new Date(t - DRAWER_CONFIRM_WINDOW_MS)),
+        ]),
+        eb.and([eb("kind", "<>", "drawer"), eb("created_at", "<", new Date(t - JOB_EXPIRY_MS))]),
+      ]),
+    )
+    .execute();
+}
+
+async function expireLocationJobs(tx: Tx, locationId: string): Promise<void> {
+  await expireJobs(tx, { locationId }, new Date());
+  await syncFromJobs(tx, locationId);
 }
 
 /**
@@ -364,26 +461,32 @@ export async function nextJob(
   opts: { peek?: boolean; jobId?: string | null; now?: Date } = {},
 ): Promise<QueuedJob | null> {
   const now = opts.now ?? new Date();
-  await tx
-    .updateTable("print_jobs")
-    .set({ status: "failed", error: "not_collected", finished_at: now })
-    .where("printer_id", "=", printerId)
-    .where("status", "in", ["queued", "sent"])
-    .where("created_at", "<", new Date(now.getTime() - JOB_EXPIRY_MS))
-    .execute();
+  await expireJobs(tx, { printerId }, now);
   let q = tx
     .selectFrom("print_jobs")
-    .select(["id", "width_dots", "height_dots", "raster"])
+    .select(["id", "kind", "location_id", "drawer_pin", "width_dots", "height_dots", "raster"])
     .where("printer_id", "=", printerId)
     .where((eb) =>
       eb.or([
         eb("status", "=", "queued"),
+        // A receipt handed over but never confirmed is offered again; a DRAWER command never is (it may have
+        // opened already: a second pulse would open it again).
         eb.and([
           eb("status", "=", "sent"),
+          eb("kind", "<>", "drawer"),
           eb("sent_at", "<", new Date(now.getTime() - RESEND_AFTER_MS)),
         ]),
         // The printer is fetching the job it was just told about (Star: same token).
-        ...(opts.jobId ? [eb.and([eb("status", "=", "sent"), eb("id", "=", opts.jobId)])] : []),
+        // (Never a drawer command: if its first download was lost, staff recover by hand instead.)
+        ...(opts.jobId
+          ? [
+              eb.and([
+                eb("status", "=", "sent"),
+                eb("kind", "<>", "drawer"),
+                eb("id", "=", opts.jobId),
+              ]),
+            ]
+          : []),
       ]),
     )
     .orderBy("created_at")
@@ -391,13 +494,23 @@ export async function nextJob(
   if (opts.jobId) q = q.where("id", "=", opts.jobId);
   const job = await q.forUpdate().skipLocked().executeTakeFirst();
   if (!job) return null;
-  if (!opts.peek)
+  if (!opts.peek) {
     await tx
       .updateTable("print_jobs")
       .set({ status: "sent", sent_at: now })
       .where("id", "=", job.id)
       .execute();
-  return { id: job.id, widthDots: job.width_dots, heightDots: job.height_dots, raster: job.raster };
+    await syncFromJobs(tx, job.location_id, printerId);
+  }
+  if (job.kind === "drawer") return { id: job.id, kind: "drawer", pin: job.drawer_pin ?? "pin2" };
+  if (job.raster === null || job.width_dots === null || job.height_dots === null) return null;
+  return {
+    id: job.id,
+    kind: "image",
+    widthDots: job.width_dots,
+    heightDots: job.height_dots,
+    raster: job.raster,
+  };
 }
 
 /** The printer's result for a job it was sent. Unknown ids are ignored (a late or duplicate report). */
@@ -415,11 +528,12 @@ export async function finishJob(
       error: ok ? null : (error ?? "printer_error").slice(0, 200),
       finished_at: new Date(),
     })
-    .where("printer_id", "=", printerId)
-    .where("status", "=", "sent");
+    .where("printer_id", "=", printerId);
   if (jobId) {
     if (!/^[0-9a-f-]{36}$/i.test(jobId)) return;
-    q = q.where("id", "=", jobId);
+    // A named job's result is recorded even after it became `unknown` (a late report: the truth, and it never
+    // causes anything to be sent again).
+    q = q.where("id", "=", jobId).where("status", "in", ["sent", "unknown"]);
   } else {
     // No id from the printer: the oldest job in flight is the one it just finished.
     const oldest = await tx
@@ -431,7 +545,8 @@ export async function finishJob(
       .limit(1)
       .executeTakeFirst();
     if (!oldest) return;
-    q = q.where("id", "=", oldest.id);
+    q = q.where("id", "=", oldest.id).where("status", "=", "sent");
   }
-  await q.execute();
+  const done = await q.returning("location_id").executeTakeFirst();
+  if (done) await syncFromJobs(tx, done.location_id, printerId);
 }

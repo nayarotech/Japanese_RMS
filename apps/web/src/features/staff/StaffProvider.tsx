@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { type ReactNode, createContext, useCallback, useContext, useEffect, useState } from "react";
 import { Spinner } from "../../components/ui";
 import { ApiError, staffApi } from "../../lib/api";
+import { applyTerminal } from "../hardware/terminal";
 
 interface StaffContextValue {
   me: StaffSessionInfo;
@@ -26,6 +27,8 @@ export function StaffProvider({ children }: { children: ReactNode }) {
       .get<StaffSessionInfo>("/auth/me")
       .then((info) => {
         staffApi.setCsrf(info.csrfToken);
+        // This device's register credential for this branch, if an owner registered it.
+        applyTerminal(info.location.id);
         setMe(info);
       })
       .catch((err: unknown) => {
@@ -36,6 +39,7 @@ export function StaffProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(async () => {
     await staffApi.send("POST", "/auth/logout").catch(() => undefined);
     staffApi.setCsrf(null);
+    staffApi.setTerminalKey(null);
     router.replace("/login");
   }, [router]);
 

@@ -39,6 +39,8 @@ export interface RateLimitConfig {
   resetLinkIssuePerUser: RateLimitRule;
   /** Password re-entry for sensitive restaurant actions (reopening a closed business day), per person. */
   reauthPerUser: RateLimitRule;
+  /** Manual / test cash drawer openings, per terminal. */
+  drawerOpenPerTerminal: RateLimitRule;
 }
 
 export const DEFAULT_RATE_LIMITS: RateLimitConfig = {
@@ -70,6 +72,7 @@ export const DEFAULT_RATE_LIMITS: RateLimitConfig = {
   passwordResetPerIp: { points: 30, durationSeconds: 600 },
   resetLinkIssuePerUser: { points: 5, durationSeconds: 3600 },
   reauthPerUser: { points: 5, durationSeconds: 300 },
+  drawerOpenPerTerminal: { points: 6, durationSeconds: 60 },
 };
 
 export type Limiter = (key: string) => Promise<void>;
@@ -128,6 +131,7 @@ export function createRateLimiters(
     invitationPerIp: make("invitationPerIp"),
     passwordResetPerIp: make("passwordResetPerIp"),
     resetLinkIssuePerUser: make("resetLinkIssuePerUser"),
+    drawerOpenPerTerminal: make("drawerOpenPerTerminal"),
     reauthPerUser: make("reauthPerUser"),
   };
 }

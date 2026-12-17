@@ -9,6 +9,11 @@
  *   the printer's paper width (58 mm, 80 mm or custom, remembered per device).
  * `?print=1` (from checkout) prints on the branch's default printer as soon as the receipt has loaded (printing
  * through a device app needs a tap: browsers only open other apps from a tap).
+ *
+ * Every print is recorded first (POST /receipts/:id/prints): the server decides whether it is the original or a
+ * reprint, and a reprint is printed with 【再印刷】 and its number. Printing never creates a payment and never opens
+ * the cash drawer. The automatic print happens at most once per receipt. When a maker's app returns here, its
+ * result is reported for the print (and for the sale's drawer opening it carried).
  */
 import {
   type PrinterDto,
@@ -22,13 +27,15 @@ import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Banner, Button, Spinner } from "../../../../components/ui";
 import { errorKey, staffApi } from "../../../../lib/api";
-import { sendToCloudPrinter } from "../../../../features/receipt/cloud";
 import {
-  deviceLink,
-  isDeviceConnection,
-  openDeviceLink,
-  readDeviceResult,
-} from "../../../../features/receipt/device";
+  hardwareErrorKey,
+  useCurrentTerminal,
+  useHardwareEnv,
+  troubleKey,
+} from "../../../../features/hardware/browser";
+import { reportDeviceReturn } from "../../../../features/hardware/device-return";
+import { printReceipt as runPrint } from "../../../../features/hardware/flows";
+import { isDeviceConnection, readDeviceResult } from "../../../../features/receipt/device";
 import {
   CUSTOM_MAX_MM,
   CUSTOM_MIN_MM,
@@ -42,7 +49,6 @@ import {
   receiptFontPx,
   savePrinterSettings,
 } from "../../../../features/receipt/printer";
-import { renderReceipt } from "../../../../features/receipt/render";
 import { modelOf } from "../../../../features/settings/PrintersSection";
 import { formatDateTime, formatYen, pickSnapshotName, ratePercent } from "../../../../lib/format";
 
@@ -64,16 +70,26 @@ export default function ReceiptPage() {
   const sheet = useRef<HTMLElement>(null);
   const [autoPrint, setAutoPrint] = useState(false);
   const printed = useRef(false);
+  const env = useHardwareEnv();
+  const { current: terminal, loading: terminalLoading } = useCurrentTerminal();
+  /** Shown on the sheet while it is printed through the dialog as a reprint. */
+  const [dialogMark, setDialogMark] = useState<{ copyNo: number; at: string } | "original" | null>(
+    null,
+  );
   useEffect(() => {
     setDevice(loadPrinterSettings());
     setAutoPrint(new URLSearchParams(window.location.search).get("print") === "1");
     const back = readDeviceResult();
-    if (back)
+    if (back) {
       setStatus(
         back.ok
           ? { tone: "ok", text: t("printers.devicePrinted") }
           : { tone: "error", text: t("printers.deviceFailed", { reason: back.message ?? "" }) },
       );
+      // The maker's app's result, for the print and for the drawer opening it carried (diagnostics only). A failed
+      // print that carried the drawer leaves the drawer "unknown": its pulse goes before the print.
+      void reportDeviceReturn(staffApi, back);
+    }
     staffApi
       .get<PrintersResponse>("/printers")
       .then((r) => {
@@ -84,6 +100,11 @@ export default function ReceiptPage() {
       .catch(() => setPrinters([]));
     // Runs once on load; `t` is stable for the page's lifetime.
   }, []);
+  // A registered terminal prints on its own printer by default.
+  useEffect(() => {
+    if (terminal?.printer && printers?.some((p) => p.id === terminal.printer?.id))
+      setTarget(terminal.printer.id);
+  }, [terminal, printers]);
   const updateDevice = (next: PrinterSettings) => {
     setDevice(next);
     savePrinterSettings(next);
@@ -92,67 +113,100 @@ export default function ReceiptPage() {
   const connection = chosen ? modelOf(chosen.model)?.connection : undefined;
   const cloud = isCloudConnection(connection);
   const viaApp = isDeviceConnection(connection);
+  const serial = connection === "escpos_serial";
   const paperMm = chosen ? chosen.paperMm : device ? paperWidthMm(device) : 80;
   const printableMm = printableWidthMm(paperMm);
 
-  async function print() {
+  const hasPrinted = (receipt?.prints ?? []).some((p) => p.state !== "failed");
+
+  async function print(auto = false) {
     if (!receipt) return;
-    if (chosen && isDeviceConnection(connection)) {
-      try {
-        const job = await renderReceipt(receipt, (k, v) => t(k, v), locale, chosen.paperMm);
-        setStatus({ tone: "info", text: t(`printers.opening.${connection}`) });
-        openDeviceLink(deviceLink(connection, job, chosen.paperMm));
-      } catch {
-        setStatus({ tone: "error", text: t("printers.renderFailed") });
-      }
-      return;
-    }
-    if (!chosen || !cloud) {
-      if (sheet.current) printReceiptElement(sheet.current, paperMm);
-      return;
-    }
+    const printer = target === DEVICE ? null : chosen;
     setBusy(true);
-    setStatus({ tone: "info", text: t("printers.printing", { name: chosen.name }) });
+    setStatus(
+      printer && cloud
+        ? { tone: "info", text: t("printers.printing", { name: printer.name }) }
+        : null,
+    );
     try {
-      const job = await renderReceipt(receipt, (k, v) => t(k, v), locale, chosen.paperMm);
-      const r = await sendToCloudPrinter(chosen.id, job, {
-        kind: "receipt",
-        receiptId: receipt.id,
+      const out = await runPrint(env, {
+        receipt,
+        printer: printer && !cloud && !viaApp && !serial ? null : printer,
+        auto,
+        callbackPath: `/receipts/${receipt.id}`,
       });
-      setStatus(
-        r.outcome === "printed"
-          ? { tone: "ok", text: t("printers.printed", { name: chosen.name }) }
-          : r.outcome === "failed"
-            ? {
-                tone: "error",
-                text: t("printers.printFailed", { name: chosen.name, reason: r.error ?? "" }),
-              }
-            : { tone: "info", text: t("printers.printWaiting", { name: chosen.name }) },
-      );
+      if (out.kind === "already_auto_printed") {
+        setStatus({ tone: "info", text: t("receipt.autoAlready") });
+        return;
+      }
+      if (out.kind === "dialog") {
+        // The sheet itself is printed: with the reprint mark when it is one.
+        const mark =
+          out.print.kind === "reprint"
+            ? { copyNo: out.print.copyNo, at: out.print.createdAt }
+            : ("original" as const);
+        setDialogMark(mark);
+        setTimeout(() => {
+          if (sheet.current) printReceiptElement(sheet.current, paperMm);
+          // Back to the on-screen view: the mark again follows the print history.
+          setDialogMark(null);
+        }, 50);
+        return;
+      }
+      if (viaApp) setStatus({ tone: "info", text: t(`printers.opening.${connection}`) });
+      else {
+        const r = out.result;
+        const name = printer?.name ?? "";
+        setStatus(
+          r.state === "confirmed"
+            ? { tone: "ok", text: t("printers.printed", { name }) }
+            : r.state === "failed" || r.state === "unknown"
+              ? {
+                  tone: "error",
+                  text: `${t("printers.printFailed", { name, reason: r.error ?? "" })} ${t(troubleKey(r.error))}`,
+                }
+              : serial
+                ? { tone: "info", text: t("hardware.receiptStates.sent") }
+                : { tone: "info", text: t("printers.printWaiting", { name }) },
+        );
+      }
     } catch (err) {
       setStatus({
         tone: "error",
         text:
           err instanceof Error && !("status" in err)
             ? t("printers.renderFailed")
-            : t(errorKey(err)),
+            : t(hardwareErrorKey(err) ?? errorKey(err)),
       });
     } finally {
       setBusy(false);
+      // Refresh the print history (original / reprint numbering).
+      staffApi
+        .get<ReceiptDto>(`/receipts/${receipt.id}`)
+        .then(setReceipt)
+        .catch(() => undefined);
     }
   }
 
   useEffect(() => {
-    if (!autoPrint || !receipt || !device || printers === null || printed.current) return;
+    if (
+      !autoPrint ||
+      !receipt ||
+      !device ||
+      printers === null ||
+      terminalLoading ||
+      printed.current
+    )
+      return;
     // Print once, when everything has loaded; wait for the receipt to lay out at the chosen width first.
     const timer = setTimeout(() => {
       printed.current = true;
       if (viaApp) setStatus({ tone: "info", text: t("printers.tapToPrint") });
-      else void print();
+      else void print(true);
     }, 300);
     return () => clearTimeout(timer);
     // `print` reads the latest state; re-running on its identity would print twice.
-  }, [autoPrint, receipt, device, printers]);
+  }, [autoPrint, receipt, device, printers, terminalLoading]);
   useEffect(() => {
     staffApi
       .get<ReceiptDto>(`/receipts/${id}`)
@@ -191,7 +245,9 @@ export default function ReceiptPage() {
                     ? ` · ${p.online ? t("printers.online") : t("printers.neverConnected")}`
                     : isDeviceConnection(m?.connection)
                       ? ` · ${t(`printers.apps.${m.connection}`)}`
-                      : ""}
+                      : m?.connection === "escpos_serial"
+                        ? ` · ${t("printers.viaSerial")}`
+                        : ""}
                 </option>
               );
             })}
@@ -238,7 +294,7 @@ export default function ReceiptPage() {
             )}
           </div>
         )}
-        {!cloud && !viaApp && (
+        {!cloud && !viaApp && !serial && (
           <p className="text-[12px] text-muted">
             {t("receipt.printHint", { paper: paperMm, printable: printableMm })}
           </p>
@@ -255,11 +311,28 @@ export default function ReceiptPage() {
             variant="dark"
             className="h-11 flex-1 px-5"
             disabled={busy}
-            onClick={() => void print()}
+            onClick={() => void print(false)}
           >
-            {t("receipt.print")}
+            {hasPrinted ? t("receipt.reprint") : t("receipt.print")}
           </Button>
         </div>
+        {hasPrinted && <p className="text-[12px] text-muted">{t("receipt.reprintNext")}</p>}
+        {receipt.prints && receipt.prints.length > 0 && (
+          <details className="text-[13px]">
+            <summary className="cursor-pointer font-semibold">{t("receipt.printLog")}</summary>
+            <ul className="mt-1 space-y-0.5 text-ink-2">
+              {receipt.prints.map((p) => (
+                <li key={p.id}>
+                  {formatDateTime(p.createdAt, locale, receipt.body.timeZone)} ·{" "}
+                  {p.kind === "original"
+                    ? t("receipt.original")
+                    : t("receipt.copy", { copy: p.copyNo })}{" "}
+                  · {t(`hardware.states.${p.state}`)}
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
       </div>
       <article
         ref={sheet}
@@ -273,6 +346,11 @@ export default function ReceiptPage() {
         className="bg-white py-4 font-mono leading-relaxed break-words text-black shadow-sm print:py-1"
         aria-label={t("receipt.title")}
       >
+        {(typeof dialogMark === "object" && dialogMark !== null
+          ? true
+          : dialogMark === null && hasPrinted) && (
+          <p className="text-center text-[16px] font-bold">{t("receipt.reprintMark")}</p>
+        )}
         {b.restaurantName && <p className="text-center">{b.restaurantName}</p>}
         <h1 className="text-center text-[16px] font-bold">{b.locationName}</h1>
         {b.address && <p className="text-center text-[12px]">{b.address}</p>}
@@ -326,6 +404,14 @@ export default function ReceiptPage() {
           <span>{formatYen(b.payment.changeYen, locale)}</span>
         </div>
         {b.footer && <p className="mt-3 text-center whitespace-pre-line">{b.footer}</p>}
+        {typeof dialogMark === "object" && dialogMark !== null && (
+          <p className="mt-2 border-t border-dashed border-black pt-1 text-center text-[11px]">
+            {t("receipt.reprintNote", {
+              copy: dialogMark.copyNo,
+              time: formatDateTime(dialogMark.at, locale, b.timeZone),
+            })}
+          </p>
+        )}
         <p className="mt-3 text-center text-[10px] text-gray-500">{t("receipt.pendingSpec")}</p>
       </article>
     </main>

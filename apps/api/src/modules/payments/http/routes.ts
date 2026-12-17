@@ -10,6 +10,7 @@ import { parse } from "../../../shared/http/validate.js";
 import { requirePermission } from "../../authorization/index.js";
 import { requireFeature } from "../../entitlements/index.js";
 import { staff } from "../../identity/http/middleware.js";
+import { hardwareAfterPayment, listReceiptPrints } from "../../printing/hardware.js";
 import { MAX_CASH_RECEIVED_YEN, checkoutCash, closeEmptySession, getReceipt } from "../index.js";
 
 const Id = z.uuid();
@@ -39,7 +40,18 @@ export function paymentRoutes(deps: AppDeps): Router {
       );
     });
     if (result.replayed) res.setHeader("Idempotent-Replayed", "true");
-    res.status(result.status).json(result.body);
+    // The payment is committed. The terminal's drawer is requested in its own transaction: whatever happens to the
+    // hardware, the payment stands, and a retry or replay finds the same single drawer operation.
+    const hardware = await hardwareAfterPayment(
+      deps.db,
+      ctx,
+      req.header("x-terminal-key"),
+      result.body.paymentId,
+      (err) => {
+        deps.logger.warn({ err }, "cash drawer request after checkout failed");
+      },
+    );
+    res.status(result.status).json(hardware ? { ...result.body, hardware } : result.body);
   });
 
   // Not entitlement-gated (wind-down): closing a session with nothing billable only frees the table and revokes
@@ -57,7 +69,12 @@ export function paymentRoutes(deps: AppDeps): Router {
     const ctx = staff(req);
     requirePermission(ctx, "receipts.view");
     const id = parse(Id, req.params["id"]);
-    res.json(await withTenantTransaction(deps.db, ctx, (tx) => getReceipt(tx, ctx.locationId, id)));
+    res.json(
+      await withTenantTransaction(deps.db, ctx, async (tx) => ({
+        ...(await getReceipt(tx, ctx.locationId, id)),
+        prints: await listReceiptPrints(tx, ctx.locationId, id),
+      })),
+    );
   });
 
   return r;

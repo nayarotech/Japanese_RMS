@@ -15,6 +15,11 @@ import { LangToggle } from "../../../../components/LangToggle";
 import { PageHeader } from "../../../../components/PageHeader";
 import { Banner, Button, Spinner } from "../../../../components/ui";
 import { OrderDetailPanel } from "../../../../features/online/OrderDetailPanel";
+import {
+  deviceReturnReports,
+  reportDeviceReturn,
+} from "../../../../features/hardware/device-return";
+import { readDeviceResult } from "../../../../features/receipt/device";
 import { SettingsForm } from "../../../../features/online/SettingsForm";
 import {
   PaymentChip,
@@ -68,6 +73,27 @@ export default function OnlineOrdersPage() {
       .catch((err: unknown) => setError(t(onlineErrorKey(err))));
   }, [scope, t]);
   useEffect(load, [load]);
+  // A maker's app (the drawer-only call from the order panel) returned here with its result: report it, show it.
+  const [drawerNote, setDrawerNote] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
+  useEffect(() => {
+    const back = readDeviceResult();
+    if (!back) return;
+    void reportDeviceReturn(staffApi, back);
+    const drawer = deviceReturnReports(back).find((r) => r.path.startsWith("/drawer-operations/"));
+    if (drawer)
+      setDrawerNote(
+        drawer.body.state === "confirmed"
+          ? {
+              tone: "ok",
+              text: `${t("hardware.drawerStates.confirmed")} ${t("hardware.checkByEye")}`,
+            }
+          : {
+              tone: "error",
+              text: `${t(`hardware.drawerStates.${drawer.body.state}`)} ${t("hardware.openByHand")}`,
+            },
+      );
+    // Once, on return from the app.
+  }, []);
   const { connected } = useRealtime(EVENTS, (event, payload) => {
     if (event === "online.order.created" && typeof payload["orderNo"] === "number") {
       setAlert(t("online.newOrderAlert", { no: String(payload["orderNo"]).padStart(4, "0") }));
@@ -129,6 +155,11 @@ export default function OnlineOrdersPage() {
       </PageHeader>
       {!connected && (
         <div className="bg-chip px-6 py-1.5 text-[12px] text-muted">{t("common.reconnecting")}</div>
+      )}
+      {drawerNote && (
+        <button type="button" onClick={() => setDrawerNote(null)} className="px-6 pt-3 text-left">
+          <Banner tone={drawerNote.tone}>{drawerNote.text}</Banner>
+        </button>
       )}
       <div className="flex min-h-0 flex-1">
         <section className="min-w-0 flex-1 overflow-y-auto bg-canvas p-6">

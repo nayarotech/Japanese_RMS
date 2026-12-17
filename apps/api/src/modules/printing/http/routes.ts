@@ -17,7 +17,7 @@ import {
   touchPrinter,
   updatePrinter,
 } from "../index.js";
-import { epsonPrintRequest, parseEpsonResponse, starPng } from "../protocols.js";
+import { epsonPrintRequest, parseEpsonResponse, starJobHeaders, starPng } from "../protocols.js";
 
 const Id = z.uuid();
 const PrinterBody = z.strictObject({
@@ -29,6 +29,7 @@ const PrinterBody = z.strictObject({
 const JobBody = z.strictObject({
   kind: z.enum(["receipt", "test"]),
   receiptId: z.uuid().nullish(),
+  receiptPrintId: z.uuid().nullish(),
   widthDots: z.int().min(8).max(1024),
   heightDots: z.int().min(1).max(20_000),
   rasterDeflateBase64: z.string().min(1).max(1_000_000),
@@ -80,8 +81,9 @@ export function printingRoutes(deps: AppDeps): Router {
     requirePermission(ctx, "receipts.view");
     const id = parse(Id, req.params["id"]);
     const body = parse(JobBody, req.body);
+    const terminalKey = req.header("x-terminal-key");
     const job = await withTenantTransaction(deps.db, ctx, (tx) =>
-      createPrintJob(tx, ctx, id, body),
+      createPrintJob(tx, ctx, id, { ...body, terminalKey }),
     );
     res.status(201).json(job);
   });
@@ -179,6 +181,7 @@ export function cloudPrintRoutes(deps: AppDeps): Router {
       res.status(404).end();
       return;
     }
+    for (const [k, v] of Object.entries(starJobHeaders(job))) res.setHeader(k, v);
     res
       .status(200)
       .type("image/png")

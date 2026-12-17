@@ -13,6 +13,24 @@ const EPSON_CHUNK_ROWS = 256;
  * monochrome image data (MSB first, 1 = black, the same packing as the queue), then feed and cut.
  */
 export function epsonPrintRequest(job: QueuedJob): string {
+  return epsonEnvelope(
+    job.id,
+    job.kind === "drawer" ? epsonDrawerBody(job.pin) : epsonImageBody(job),
+  );
+}
+
+/**
+ * ePOS-Print XML `<pulse>`: drawer_1 = pin 2, drawer_2 = pin 5 of the drawer kick connector, 100 ms (Epson ePOS-Print
+ * XML reference, "pulse"). Nothing is printed or fed.
+ */
+export function epsonDrawerBody(pin: "pin2" | "pin5"): string {
+  const drawer = pin === "pin5" ? "drawer_2" : "drawer_1";
+  return `<epos-print xmlns="http://www.epson-pos.com/schemas/2011/03/epos-print">
+<pulse drawer="${drawer}" time="pulse_100"/>
+</epos-print>`;
+}
+
+function epsonImageBody(job: Extract<QueuedJob, { kind: "image" }>): string {
   const bytesPerRow = job.widthDots / 8;
   const images: string[] = [];
   for (let y = 0; y < job.heightDots; y += EPSON_CHUNK_ROWS) {
@@ -22,21 +40,25 @@ export function epsonPrintRequest(job: QueuedJob): string {
       `<image width="${String(job.widthDots)}" height="${String(rows)}" color="color_1" mode="mono">${data}</image>`,
     );
   }
+  return `<epos-print xmlns="http://www.epson-pos.com/schemas/2011/03/epos-print">
+<text align="center"/>
+${images.join("\n")}
+<feed line="3"/>
+<cut type="feed"/>
+</epos-print>`;
+}
+
+function epsonEnvelope(jobId: string, body: string): string {
   return `<?xml version="1.0" encoding="utf-8"?>
 <PrintRequestInfo Version="2.00">
 <ePOSPrint>
 <Parameter>
 <devid>local_printer</devid>
 <timeout>10000</timeout>
-<printjobid>${job.id}</printjobid>
+<printjobid>${jobId}</printjobid>
 </Parameter>
 <PrintData>
-<epos-print xmlns="http://www.epson-pos.com/schemas/2011/03/epos-print">
-<text align="center"/>
-${images.join("\n")}
-<feed line="3"/>
-<cut type="feed"/>
-</epos-print>
+${body}
 </PrintData>
 </ePOSPrint>
 </PrintRequestInfo>`;
@@ -56,8 +78,24 @@ export function parseEpsonResponse(
   return out;
 }
 
+/**
+ * Star CloudPRNT response headers for a job (CloudPRNT protocol guide, job GET response): a drawer job opens the
+ * drawer before its (blank, one-dot) image and does not cut; a receipt explicitly never opens it, whatever the
+ * printer's own default is.
+ */
+export function starJobHeaders(job: QueuedJob): Record<string, string> {
+  return job.kind === "drawer"
+    ? { "X-Star-CashDrawer": "start", "X-Star-Cut": "none" }
+    : { "X-Star-CashDrawer": "none" };
+}
+
 /** Star CloudPRNT: the job as a PNG (8-bit grey; the printer dithers nothing because it is pure black/white). */
 export async function starPng(job: QueuedJob): Promise<Buffer> {
+  if (job.kind === "drawer")
+    // The drawer rides on the job: a single white row (nothing visible is printed).
+    return sharp(Buffer.alloc(8, 255), { raw: { width: 8, height: 1, channels: 1 } })
+      .png()
+      .toBuffer();
   const bytesPerRow = job.widthDots / 8;
   const grey = Buffer.alloc(job.widthDots * job.heightDots, 255);
   for (let y = 0; y < job.heightDots; y++) {
